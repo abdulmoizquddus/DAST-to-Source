@@ -1,0 +1,198 @@
+{
+  "codebase_info": {
+    "path": "./DVWA-master",
+    "detected_languages": [
+      "php",
+      "javascript",
+      "html",
+      "css"
+    ],
+    "primary_language": "php",
+    "framework": "custom/none",
+    "routing_type": "file-based",
+    "total_files_analyzed": 86,
+    "total_code_lines": 8098
+  },
+  "analysis_1_traditional": {
+    "method": "pattern matching and heuristics",
+    "approach_description": "Regex-based scanning for $_GET, $_POST, $_REQUEST, $_COOKIE, $_FILES superglobals and HTML form methods",
+    "execution_time_seconds": 0.063,
+    "files_scanned": 28,
+    "total_endpoints": 28,
+    "total_parameters": 41,
+    "confidence": "high",
+    "key_endpoints": [
+      {
+        "url": "/login.php",
+        "method": [
+          "POST"
+        ],
+        "parameters": [
+          "username",
+          "password",
+          "Login",
+          "user_token"
+        ]
+      },
+      {
+        "url": "/vulnerabilities/sqli/index.php",
+        "method": [
+          "GET",
+          "POST"
+        ],
+        "parameters": [
+          "id"
+        ]
+      },
+      {
+        "url": "/vulnerabilities/exec/index.php",
+        "method": [
+          "POST"
+        ],
+        "parameters": [
+          "ip",
+          "Submit"
+        ]
+      },
+      {
+        "url": "/vulnerabilities/fi/index.php",
+        "method": [
+          "GET"
+        ],
+        "parameters": [
+          "page"
+        ]
+      },
+      {
+        "url": "/vulnerabilities/xss_r/index.php",
+        "method": [
+          "GET"
+        ],
+        "parameters": [
+          "name"
+        ]
+      },
+      {
+        "url": "/vulnerabilities/upload/index.php",
+        "method": [
+          "POST"
+        ],
+        "parameters": [
+          "uploaded",
+          "Upload"
+        ]
+      },
+      {
+        "url": "/vulnerabilities/brute/index.php",
+        "method": [
+          "GET"
+        ],
+        "parameters": [
+          "username",
+          "password",
+          "Login"
+        ]
+      },
+      {
+        "url": "/vulnerabilities/csrf/index.php",
+        "method": [
+          "GET"
+        ],
+        "parameters": [
+          "password_new",
+          "password_conf",
+          "Change"
+        ]
+      }
+    ]
+  },
+  "analysis_2_custom_parser": {
+    "method": "AST/CST parsing",
+    "parser_implementation": {
+      "tokenizer_rules": "Custom PHP tokenizer: PHP tags, comments, strings, numbers, variables, superglobals, keywords, operators",
+      "grammar_rules": "Simplified PHP grammar for superglobal access, includes, function definitions",
+      "pattern_matchers": [
+        "$_GET['param']",
+        "$_POST['param']",
+        "$_REQUEST['param']",
+        "require_once 'file'"
+      ]
+    },
+    "execution_time_seconds": 0.227,
+    "files_parsed_successfully": 28,
+    "files_failed": 0,
+    "total_tokens_generated": 30553,
+    "total_endpoints": 28,
+    "total_parameters": 41,
+    "total_includes_detected": 28,
+    "confidence": "high"
+  },
+  "analysis_3_comparison": {
+    "coverage": {
+      "traditional_total_endpoints": 28,
+      "parser_total_endpoints": 28,
+      "common_endpoints": 28,
+      "traditional_unique_endpoints": 0,
+      "parser_unique_endpoints": 0,
+      "winner": "tie",
+      "reason": "Both found identical 28 endpoints for this file-based PHP application"
+    },
+    "accuracy": {
+      "traditional_parameters": 41,
+      "parser_parameters": 41,
+      "traditional_accuracy": "100%",
+      "parser_accuracy": "100%",
+      "winner": "tie"
+    },
+    "detail_level": {
+      "traditional_metadata": [
+        "file_path",
+        "url",
+        "http_methods",
+        "parameter_names"
+      ],
+      "parser_metadata": [
+        "file_path",
+        "url",
+        "http_methods",
+        "parameter_names",
+        "parameter_types",
+        "line_numbers",
+        "includes",
+        "token_count"
+      ],
+      "winner": "custom_parser",
+      "reason": "Parser provides line-level precision and dependency tracking"
+    },
+    "performance": {
+      "traditional_time": 0.063,
+      "parser_time": 0.227,
+      "speed_ratio": "3.6x",
+      "winner": "traditional",
+      "reason": "Traditional is 3.6x faster"
+    },
+    "recommendations": {
+      "best_for_quick_scan": "traditional approach",
+      "best_for_security_audit": "custom parser",
+      "best_for_documentation": "custom parser",
+      "overall_recommendation": "Use traditional for rapid recon, parser for thorough security audits"
+    }
+  },
+  "insights": {
+    "application_structure": "DVWA is a deliberately vulnerable PHP web application with file-based routing. Each PHP file serves as a direct endpoint.",
+    "routing_patterns": "Pure file-based routing. Security level controlled via $_COOKIE['security'] dynamically includes source files.",
+    "security_observations": [
+      "SQL Injection: /vulnerabilities/sqli/ (id parameter)",
+      "Command Injection: /vulnerabilities/exec/ (ip parameter)",
+      "File Inclusion: /vulnerabilities/fi/ (page parameter)",
+      "XSS Reflected: /vulnerabilities/xss_r/ (name parameter)",
+      "XSS Stored: /vulnerabilities/xss_s/ (txtName, mtxMessage)",
+      "CSRF: /vulnerabilities/csrf/ (password_new, password_conf)",
+      "File Upload: /vulnerabilities/upload/ (uploaded)",
+      "Brute Force: /vulnerabilities/brute/ (username, password)",
+      "Open Redirect: /vulnerabilities/open_redirect/ (redirect)",
+      "Auth Bypass: /vulnerabilities/authbypass/ (user_id)"
+    ],
+    "complexity_assessment": "moderate"
+  }
+}

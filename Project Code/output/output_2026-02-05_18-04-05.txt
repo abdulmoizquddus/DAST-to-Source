@@ -1,0 +1,1146 @@
+╭─────────────────────────────────────────────────────────────────────────────────────────────── New run ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                                                                                                                       │
+│ 1. Explore the directory './DVWA-master' to determine the project's language and framework.                                                                                                           │
+│ 2. Search for configuration files or directory structures that indicate how the application handles web routing.                                                                                      │
+│ 3. Identify the mapping between URL endpoints and the source code files/functions that process them.                                                                                                  │
+│ 4. If the framework uses file-based routing, map the folder structure to URLs. If it uses code-based routing, search for routing patterns (like decorators or route definitions) using string         │
+│ matching.                                                                                                                                                                                             │
+│ 5. Return a JSON object with:                                                                                                                                                                         │
+│    - "detected_language": the language found                                                                                                                                                          │
+│    - "framework": the framework name                                                                                                                                                                  │
+│    - "mapping": a dictionary of { "endpoint": "file_path_or_location" }                                                                                                                               │
+│                                                                                                                                                                                                       │
+╰─ OpenAIModel - aws-claude-opus-4-5 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 1 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  import os                                                                                                                                                                                              
+  import glob                                                                                                                                                                                            
+  import json                                                                                                                                                                                            
+                                                                                                                                                                                                         
+  # First, let's explore the top-level directory structure                                                                                                                                               
+  root_dir = './DVWA-master'                                                                                                                                                                             
+  contents = os.listdir(root_dir)                                                                                                                                                                        
+  print("Top-level contents:")                                                                                                                                                                           
+  for item in contents:                                                                                                                                                                                  
+      item_path = os.path.join(root_dir, item)                                                                                                                                                           
+      if os.path.isdir(item_path):                                                                                                                                                                       
+          print(f"  [DIR] {item}")                                                                                                                                                                       
+      else:                                                                                                                                                                                              
+          print(f"  [FILE] {item}")                                                                                                                                                                      
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Top-level contents:
+  [DIR] DVWA-master
+
+Out: ./DVWA-master\DVWA-master
+[Step 1: Duration 4.09 seconds| Input tokens: 2,486 | Output tokens: 167]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Explore the nested directory                                                                                                                                                                         
+  root_dir = './DVWA-master/DVWA-master'                                                                                                                                                                 
+  contents = os.listdir(root_dir)                                                                                                                                                                        
+  print("Top-level contents of DVWA-master/DVWA-master:")                                                                                                                                                
+  for item in contents:                                                                                                                                                                                  
+      item_path = os.path.join(root_dir, item)                                                                                                                                                           
+      if os.path.isdir(item_path):                                                                                                                                                                       
+          print(f"  [DIR] {item}")                                                                                                                                                                       
+      else:                                                                                                                                                                                              
+          print(f"  [FILE] {item}")                                                                                                                                                                      
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Top-level contents of DVWA-master/DVWA-master:
+  [FILE] .dockerignore
+  [DIR] .github
+  [FILE] about.php
+  [FILE] CHANGELOG.md
+  [FILE] compose.yml
+  [DIR] config
+  [FILE] COPYING.txt
+  [DIR] database
+  [FILE] Dockerfile
+  [DIR] docs
+  [DIR] dvwa
+  [DIR] external
+  [FILE] favicon.ico
+  [DIR] hackable
+  [FILE] index.php
+  [FILE] instructions.php
+  [FILE] login.php
+  [FILE] logout.php
+  [FILE] php.ini
+  [FILE] phpinfo.php
+  [FILE] README.ar.md
+  [FILE] README.es.md
+  [FILE] README.fa.md
+  [FILE] README.fr.md
+  [FILE] README.id.md
+  [FILE] README.it.md
+  [FILE] README.ko.md
+  [FILE] README.md
+  [FILE] README.pl.md
+  [FILE] README.pt.md
+  [FILE] README.tr.md
+  [FILE] README.vi.md
+  [FILE] README.zh.md
+  [FILE] robots.txt
+  [FILE] SECURITY.md
+  [FILE] security.php
+  [FILE] security.txt
+  [FILE] setup.php
+  [DIR] tests
+  [DIR] vulnerabilities
+
+Out: ./DVWA-master/DVWA-master\vulnerabilities
+[Step 2: Duration 3.55 seconds| Input tokens: 5,370 | Output tokens: 324]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Let's look at the config directory                                                                                                                                                                   
+  config_dir = './DVWA-master/DVWA-master/config'                                                                                                                                                        
+  config_contents = os.listdir(config_dir)                                                                                                                                                               
+  print("Config directory contents:")                                                                                                                                                                    
+  for item in config_contents:                                                                                                                                                                           
+      print(f"  {item}")                                                                                                                                                                                 
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Config directory contents:
+  config.inc.php.dist
+
+Out: None
+[Step 3: Duration 3.85 seconds| Input tokens: 8,977 | Output tokens: 480]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 4 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Let's look at the vulnerabilities directory                                                                                                                                                          
+  vuln_dir = './DVWA-master/DVWA-master/vulnerabilities'                                                                                                                                                 
+  vuln_contents = os.listdir(vuln_dir)                                                                                                                                                                   
+  print("Vulnerabilities directory contents:")                                                                                                                                                           
+  for item in vuln_contents:                                                                                                                                                                             
+      item_path = os.path.join(vuln_dir, item)                                                                                                                                                           
+      if os.path.isdir(item_path):                                                                                                                                                                       
+          print(f"  [DIR] {item}")                                                                                                                                                                       
+      else:                                                                                                                                                                                              
+          print(f"  [FILE] {item}")                                                                                                                                                                      
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Vulnerabilities directory contents:
+  [DIR] api
+  [DIR] authbypass
+  [DIR] bac
+  [DIR] brute
+  [DIR] captcha
+  [DIR] cryptography
+  [DIR] csp
+  [DIR] csrf
+  [DIR] exec
+  [DIR] fi
+  [FILE] help.css
+  [FILE] help.js
+  [DIR] javascript
+  [DIR] open_redirect
+  [DIR] sqli
+  [DIR] sqli_blind
+  [DIR] upload
+  [FILE] view_help.php
+  [FILE] view_source.php
+  [FILE] view_source_all.php
+  [DIR] weak_id
+  [DIR] xss_d
+  [DIR] xss_r
+  [DIR] xss_s
+
+Out: ./DVWA-master/DVWA-master/vulnerabilities\xss_s
+[Step 4: Duration 3.50 seconds| Input tokens: 12,895 | Output tokens: 648]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 5 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Let's look at one vulnerability directory structure                                                                                                                                                  
+  sqli_dir = './DVWA-master/DVWA-master/vulnerabilities/sqli'                                                                                                                                            
+  sqli_contents = os.listdir(sqli_dir)                                                                                                                                                                   
+  print("SQL Injection directory contents:")                                                                                                                                                             
+  for item in sqli_contents:                                                                                                                                                                             
+      item_path = os.path.join(sqli_dir, item)                                                                                                                                                           
+      if os.path.isdir(item_path):                                                                                                                                                                       
+          print(f"  [DIR] {item}")                                                                                                                                                                       
+      else:                                                                                                                                                                                              
+          print(f"  [FILE] {item}")                                                                                                                                                                      
+                                                                                                                                                                                                         
+  print("\n")                                                                                                                                                                                            
+                                                                                                                                                                                                         
+  # Let's look at the dvwa directory                                                                                                                                                                     
+  dvwa_dir = './DVWA-master/DVWA-master/dvwa'                                                                                                                                                            
+  dvwa_contents = os.listdir(dvwa_dir)                                                                                                                                                                   
+  print("DVWA directory contents:")                                                                                                                                                                      
+  for item in dvwa_contents:                                                                                                                                                                             
+      item_path = os.path.join(dvwa_dir, item)                                                                                                                                                           
+      if os.path.isdir(item_path):                                                                                                                                                                       
+          print(f"  [DIR] {item}")                                                                                                                                                                       
+      else:                                                                                                                                                                                              
+          print(f"  [FILE] {item}")                                                                                                                                                                      
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+SQL Injection directory contents:
+  [DIR] help
+  [FILE] index.php
+  [FILE] session-input.php
+  [DIR] source
+  [FILE] test.php
+
+
+DVWA directory contents:
+  [DIR] css
+  [DIR] images
+  [DIR] includes
+  [DIR] js
+
+Out: ./DVWA-master/DVWA-master/dvwa\js
+[Step 5: Duration 4.50 seconds| Input tokens: 17,397 | Output tokens: 965]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 6 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Let's look at the source directory in sqli                                                                                                                                                           
+  source_dir = './DVWA-master/DVWA-master/vulnerabilities/sqli/source'                                                                                                                                   
+  source_contents = os.listdir(source_dir)                                                                                                                                                               
+  print("SQLI source directory contents:")                                                                                                                                                               
+  for item in source_contents:                                                                                                                                                                           
+      print(f"  {item}")                                                                                                                                                                                 
+                                                                                                                                                                                                         
+  print("\n")                                                                                                                                                                                            
+                                                                                                                                                                                                         
+  # Let's read the main index.php to understand routing                                                                                                                                                  
+  with open('./DVWA-master/DVWA-master/index.php', 'r') as f:                                                                                                                                            
+      content = f.read()                                                                                                                                                                                 
+      print("index.php content (first 2000 chars):")                                                                                                                                                     
+      print(content[:2000])                                                                                                                                                                              
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+SQLI source directory contents:
+  high.php
+  impossible.php
+  low.php
+  medium.php
+
+
+index.php content (first 2000 chars):
+<?php
+
+define( 'DVWA_WEB_PAGE_TO_ROOT', '' );
+require_once DVWA_WEB_PAGE_TO_ROOT . 'dvwa/includes/dvwaPage.inc.php';
+
+dvwaPageStartup( array( 'authenticated' ) );
+
+$page = dvwaPageNewGrab();
+$page[ 'title' ]   = 'Welcome' . $page[ 'title_separator' ].$page[ 'title' ];
+$page[ 'page_id' ] = 'home';
+
+$page[ 'body' ] .= "
+<div class=\"body_padded\">
+        <h1>Welcome to Damn Vulnerable Web Application!</h1>
+        <p>Damn Vulnerable Web Application (DVWA) is a PHP/MySQL web application that is damn vulnerable. Its main goal is to be an aid for security professionals to test their skills and tools in a 
+legal environment, help web developers better understand the processes of securing web applications and to aid both students & teachers to learn about web application security in a controlled class 
+room environment.</p>
+        <p>The aim of DVWA is to <em>practice some of the most common web vulnerabilities</em>, with <em>various levels of difficultly</em>, with a simple straightforward interface.</p>
+        <hr />
+        <br />
+
+        <h2>General Instructions</h2>
+        <p>It is up to the user how they approach DVWA. Either by working through every module at a fixed level, or selecting any module and working up to reach the highest level they can before moving
+onto the next one. There is not a fixed object to complete a module; however users should feel that they have successfully exploited the system as best as they possible could by using that particular 
+vulnerability.</p>
+        <p>Please note, there are <em>both documented and undocumented vulnerabilities</em> with this software. This is intentional. You are encouraged to try and discover as many issues as 
+possible.</p>
+        <p>There is a help button at the bottom of each page, which allows you to view hints & tips for that vulnerability. There are also additional links for further background reading, which relates
+to that security issue.</p>
+        <hr />
+        <br />
+
+        <h2>WARNING!</h2>
+        <p>Damn Vulnerable Web Application is damn vulnerable! <em>Do not upload it to your host
+
+Out: None
+[Step 6: Duration 4.40 seconds| Input tokens: 22,664 | Output tokens: 1,189]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 7 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Let's look at the dvwa/includes directory                                                                                                                                                            
+  includes_dir = './DVWA-master/DVWA-master/dvwa/includes'                                                                                                                                               
+  includes_contents = os.listdir(includes_dir)                                                                                                                                                           
+  print("DVWA includes directory contents:")                                                                                                                                                             
+  for item in includes_contents:                                                                                                                                                                         
+      print(f"  {item}")                                                                                                                                                                                 
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+DVWA includes directory contents:
+  DBMS
+  dvwaPage.inc.php
+  Parsedown.php
+
+Out: None
+[Step 7: Duration 4.00 seconds| Input tokens: 29,001 | Output tokens: 1,333]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 8 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Let's explore all vulnerability directories and their contents                                                                                                                                       
+  vuln_dir = './DVWA-master/DVWA-master/vulnerabilities'                                                                                                                                                 
+  vuln_subdirs = [d for d in os.listdir(vuln_dir) if os.path.isdir(os.path.join(vuln_dir, d))]                                                                                                           
+                                                                                                                                                                                                         
+  print("Vulnerability directories and their PHP files:")                                                                                                                                                
+  for subdir in vuln_subdirs:                                                                                                                                                                            
+      subdir_path = os.path.join(vuln_dir, subdir)                                                                                                                                                       
+      php_files = [f for f in os.listdir(subdir_path) if f.endswith('.php')]                                                                                                                             
+      print(f"\n{subdir}/:")                                                                                                                                                                             
+      for php_file in php_files:                                                                                                                                                                         
+          print(f"  - {php_file}")                                                                                                                                                                       
+                                                                                                                                                                                                         
+      # Check if there's a source directory                                                                                                                                                              
+      source_path = os.path.join(subdir_path, 'source')                                                                                                                                                  
+      if os.path.isdir(source_path):                                                                                                                                                                     
+          source_files = os.listdir(source_path)                                                                                                                                                         
+          print(f"  source/: {source_files}")                                                                                                                                                            
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Vulnerability directories and their PHP files:
+
+api/:
+  - bootstrap.php
+  - gen_openapi.php
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+authbypass/:
+  - change_user_details.php
+  - get_user_data.php
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+bac/:
+  - index.php
+  - log_viewer.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php', 'view_source.php']
+
+brute/:
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+captcha/:
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+cryptography/:
+  - index.php
+  source/: ['check_token_high.php', 'check_token_impossible.php', 'download_ecb_attack.php', 'download_oracle_attack.php', 'ecb_attack.php', 'high.php', 'impossible.php', 'low.php', 'medium.php', 
+'oracle_attack.php', 'token_library_high.php', 'token_library_impossible.php', 'xor_theory.php']
+
+csp/:
+  - index.php
+  source/: ['high.js', 'high.php', 'impossible.js', 'impossible.php', 'jsonp.php', 'jsonp_impossible.php', 'low.php', 'medium.php']
+
+csrf/:
+  - index.php
+  - test_credentials.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+exec/:
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+fi/:
+  - file1.php
+  - file2.php
+  - file3.php
+  - file4.php
+  - include.php
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+javascript/:
+  - index.php
+  source/: ['high.js', 'high.php', 'high_unobfuscated.js', 'impossible.php', 'low.php', 'medium.js', 'medium.php']
+
+open_redirect/:
+  - index.php
+  source/: ['high.php', 'impossible.php', 'info.php', 'low.php', 'medium.php']
+
+sqli/:
+  - index.php
+  - session-input.php
+  - test.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+sqli_blind/:
+  - cookie-input.php
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+upload/:
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+weak_id/:
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+xss_d/:
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+xss_r/:
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+xss_s/:
+  - index.php
+  source/: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+
+Out: ['high.php', 'impossible.php', 'low.php', 'medium.php']
+[Step 8: Duration 4.64 seconds| Input tokens: 35,663 | Output tokens: 1,637]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 9 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Let's look at the database directory                                                                                                                                                                 
+  db_dir = './DVWA-master/DVWA-master/database'                                                                                                                                                          
+  db_contents = os.listdir(db_dir)                                                                                                                                                                       
+  print("Database directory contents:")                                                                                                                                                                  
+  for item in db_contents:                                                                                                                                                                               
+      print(f"  {item}")                                                                                                                                                                                 
+                                                                                                                                                                                                         
+  # Check for .htaccess file                                                                                                                                                                             
+  htaccess_path = './DVWA-master/DVWA-master/.htaccess'                                                                                                                                                  
+  if os.path.exists(htaccess_path):                                                                                                                                                                      
+      with open(htaccess_path, 'r') as f:                                                                                                                                                                
+          print("\n.htaccess content:")                                                                                                                                                                  
+          print(f.read())                                                                                                                                                                                
+  else:                                                                                                                                                                                                  
+      print("\nNo .htaccess file found at root")                                                                                                                                                         
+                                                                                                                                                                                                         
+  # Let's look at the hackable directory                                                                                                                                                                 
+  hackable_dir = './DVWA-master/DVWA-master/hackable'                                                                                                                                                    
+  hackable_contents = os.listdir(hackable_dir)                                                                                                                                                           
+  print("\nHackable directory contents:")                                                                                                                                                                
+  for item in hackable_contents:                                                                                                                                                                         
+      item_path = os.path.join(hackable_dir, item)                                                                                                                                                       
+      if os.path.isdir(item_path):                                                                                                                                                                       
+          print(f"  [DIR] {item}")                                                                                                                                                                       
+      else:                                                                                                                                                                                              
+          print(f"  [FILE] {item}")                                                                                                                                                                      
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Database directory contents:
+  bac_setup.sql
+  create_mssql_db.sql
+  create_oracle_db.sql
+  create_postgresql_db.sql
+  create_sqlite_db.sql
+  sqli.db
+  sqli.db.dist
+
+No .htaccess file found at root
+
+Hackable directory contents:
+  [DIR] flags
+  [DIR] uploads
+  [DIR] users
+
+Out: ./DVWA-master/DVWA-master/hackable\users
+[Step 9: Duration 5.49 seconds| Input tokens: 43,995 | Output tokens: 1,989]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 10 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Let's look at the external directory                                                                                                                                                                 
+  external_dir = './DVWA-master/DVWA-master/external'                                                                                                                                                    
+  external_contents = os.listdir(external_dir)                                                                                                                                                           
+  print("External directory contents:")                                                                                                                                                                  
+  for item in external_contents:                                                                                                                                                                         
+      item_path = os.path.join(external_dir, item)                                                                                                                                                       
+      if os.path.isdir(item_path):                                                                                                                                                                       
+          print(f"  [DIR] {item}")                                                                                                                                                                       
+      else:                                                                                                                                                                                              
+          print(f"  [FILE] {item}")                                                                                                                                                                      
+                                                                                                                                                                                                         
+  # Check for composer.json                                                                                                                                                                              
+  composer_path = './DVWA-master/DVWA-master/composer.json'                                                                                                                                              
+  if os.path.exists(composer_path):                                                                                                                                                                      
+      with open(composer_path, 'r') as f:                                                                                                                                                                
+          print("\ncomposer.json content:")                                                                                                                                                              
+          print(f.read())                                                                                                                                                                                
+  else:                                                                                                                                                                                                  
+      print("\nNo composer.json file found")                                                                                                                                                             
+                                                                                                                                                                                                         
+  # Let's look at login.php to understand the routing                                                                                                                                                    
+  with open('./DVWA-master/DVWA-master/login.php', 'r') as f:                                                                                                                                            
+      content = f.read()                                                                                                                                                                                 
+      print("\nlogin.php content (first 1500 chars):")                                                                                                                                                   
+      print(content[:1500])                                                                                                                                                                              
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+External directory contents:
+  [DIR] recaptcha
+
+No composer.json file found
+
+login.php content (first 1500 chars):
+<?php
+
+define( 'DVWA_WEB_PAGE_TO_ROOT', '' );
+require_once DVWA_WEB_PAGE_TO_ROOT . 'dvwa/includes/dvwaPage.inc.php';
+
+dvwaPageStartup( array( ) );
+
+dvwaDatabaseConnect();
+
+if( isset( $_POST[ 'Login' ] ) ) {
+        // Anti-CSRF
+        if (array_key_exists ("session_token", $_SESSION)) {
+                $session_token = $_SESSION[ 'session_token' ];
+        } else {
+                $session_token = "";
+        }
+
+        checkToken( $_REQUEST[ 'user_token' ], $session_token, 'login.php' );
+
+        $user = $_POST[ 'username' ];
+        $user = stripslashes( $user );
+        $user = ((isset($GLOBALS["___mysqli_ston"]) && is_object($GLOBALS["___mysqli_ston"])) ? mysqli_real_escape_string($GLOBALS["___mysqli_ston"],  $user ) : ((trigger_error("[MySQLConverterToo] Fix
+the mysql_escape_string() call! This code does not work.", E_USER_ERROR)) ? "" : ""));
+
+        $pass = $_POST[ 'password' ];
+        $pass = stripslashes( $pass );
+        $pass = ((isset($GLOBALS["___mysqli_ston"]) && is_object($GLOBALS["___mysqli_ston"])) ? mysqli_real_escape_string($GLOBALS["___mysqli_ston"],  $pass ) : ((trigger_error("[MySQLConverterToo] Fix
+the mysql_escape_string() call! This code does not work.", E_USER_ERROR)) ? "" : ""));
+        $pass = md5( $pass );
+
+        $query = ("SELECT table_schema, table_name, create_time
+                                FROM information_schema.tables
+                                WHERE table_schema='{$_DVWA['db_database']}' AND table_name='users'
+                                LIMIT 1");
+        $result = @mysqli_query($GLOBALS["___mysqli_ston"],  $query );
+        if( mysqli_num_rows( $result ) != 1 ) {
+                dvwaMessagePush( "First time using DVWA.<br />Need to run 'setup.p
+
+Out: None
+[Step 10: Duration 4.96 seconds| Input tokens: 53,193 | Output tokens: 2,325]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Let's look at a vulnerability index.php to understand the routing                                                                                                                                    
+  with open('./DVWA-master/DVWA-master/vulnerabilities/sqli/index.php', 'r') as f:                                                                                                                       
+      content = f.read()                                                                                                                                                                                 
+      print("vulnerabilities/sqli/index.php content:")                                                                                                                                                   
+      print(content)                                                                                                                                                                                     
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+vulnerabilities/sqli/index.php content:
+<?php
+
+define( 'DVWA_WEB_PAGE_TO_ROOT', '../../' );
+require_once DVWA_WEB_PAGE_TO_ROOT . 'dvwa/includes/dvwaPage.inc.php';
+
+dvwaPageStartup( array( 'authenticated' ) );
+
+$page = dvwaPageNewGrab();
+$page[ 'title' ]   = 'Vulnerability: SQL Injection' . $page[ 'title_separator' ].$page[ 'title' ];
+$page[ 'page_id' ] = 'sqli';
+$page[ 'help_button' ]   = 'sqli';
+$page[ 'source_button' ] = 'sqli';
+
+dvwaDatabaseConnect();
+
+$method            = 'GET';
+$vulnerabilityFile = '';
+switch( dvwaSecurityLevelGet() ) {
+        case 'low':
+                $vulnerabilityFile = 'low.php';
+                break;
+        case 'medium':
+                $vulnerabilityFile = 'medium.php';
+                $method = 'POST';
+                break;
+        case 'high':
+                $vulnerabilityFile = 'high.php';
+                break;
+        default:
+                $vulnerabilityFile = 'impossible.php';
+                break;
+}
+
+require_once DVWA_WEB_PAGE_TO_ROOT . "vulnerabilities/sqli/source/{$vulnerabilityFile}";
+
+$page[ 'body' ] .= "
+<div class=\"body_padded\">
+        <h1>Vulnerability: SQL Injection</h1>
+
+        <div class=\"vulnerable_code_area\">";
+if( $vulnerabilityFile == 'high.php' ) {
+        $page[ 'body' ] .= "Click <a href=\"#\" onclick=\"javascript:popUp('session-input.php');return false;\">here to change your ID</a>.";
+}
+else {
+        $page[ 'body' ] .= "
+                <form action=\"#\" method=\"{$method}\">
+                        <p>
+                                User ID:";
+        if( $vulnerabilityFile == 'medium.php' ) {
+                $page[ 'body' ] .= "\n                          <select name=\"id\">";
+
+                for( $i = 1; $i < $number_of_rows + 1 ; $i++ ) { $page[ 'body' ] .= "<option value=\"{$i}\">{$i}</option>"; }
+                $page[ 'body' ] .= "</select>";
+        }
+        else
+                $page[ 'body' ] .= "\n                          <input type=\"text\" size=\"15\" name=\"id\">";
+
+        $page[ 'body' ] .= "\n                          <input type=\"submit\" name=\"Submit\" value=\"Submit\">
+                        </p>\n";
+
+        if( $vulnerabilityFile == 'impossible.php' )
+                $page[ 'body' ] .= "                    " . tokenField();
+
+        $page[ 'body' ] .= "
+                </form>";
+}
+$page[ 'body' ] .= "
+                {$html}
+        </div>
+
+        <h2>More Information</h2>
+        <ul>
+                <li>" . dvwaExternalLinkUrlGet( 'https://en.wikipedia.org/wiki/SQL_injection' ) . "</li>
+                <li>" . dvwaExternalLinkUrlGet( 'https://www.netsparker.com/blog/web-security/sql-injection-cheat-sheet/' ) . "</li>
+                <li>" . dvwaExternalLinkUrlGet( 'https://owasp.org/www-community/attacks/SQL_Injection' ) . "</li>
+                <li>" . dvwaExternalLinkUrlGet( 'https://bobby-tables.com/' ) . "</li>
+        </ul>
+</div>\n";
+
+dvwaHtmlEcho( $page );
+
+?>
+
+
+Out: None
+[Step 11: Duration 4.12 seconds| Input tokens: 63,705 | Output tokens: 2,473]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Let's compile all PHP files and create the complete mapping                                                                                                                                          
+  root_dir = './DVWA-master/DVWA-master'                                                                                                                                                                 
+                                                                                                                                                                                                         
+  # Find all PHP files recursively                                                                                                                                                                       
+  all_php_files = []                                                                                                                                                                                     
+  for dirpath, dirnames, filenames in os.walk(root_dir):                                                                                                                                                 
+      for filename in filenames:                                                                                                                                                                         
+          if filename.endswith('.php'):                                                                                                                                                                  
+              full_path = os.path.join(dirpath, filename)                                                                                                                                                
+              # Get the relative path from root                                                                                                                                                          
+              rel_path = os.path.relpath(full_path, root_dir)                                                                                                                                            
+              all_php_files.append(rel_path)                                                                                                                                                             
+                                                                                                                                                                                                         
+  print(f"Total PHP files found: {len(all_php_files)}")                                                                                                                                                  
+  for f in sorted(all_php_files):                                                                                                                                                                        
+      print(f"  {f}")                                                                                                                                                                                    
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Total PHP files found: 169
+  about.php
+  dvwa\includes\DBMS\MySQL.php
+  dvwa\includes\DBMS\PGSQL.php
+  dvwa\includes\Parsedown.php
+  dvwa\includes\dvwaPage.inc.php
+  external\recaptcha\recaptchalib.php
+  hackable\flags\fi.php
+  index.php
+  instructions.php
+  login.php
+  logout.php
+  phpinfo.php
+  security.php
+  setup.php
+  vulnerabilities\api\bootstrap.php
+  vulnerabilities\api\gen_openapi.php
+  vulnerabilities\api\help\help.php
+  vulnerabilities\api\index.php
+  vulnerabilities\api\public\index.php
+  vulnerabilities\api\source\high.php
+  vulnerabilities\api\source\impossible.php
+  vulnerabilities\api\source\low.php
+  vulnerabilities\api\source\medium.php
+  vulnerabilities\api\src\GenericController.php
+  vulnerabilities\api\src\HealthController.php
+  vulnerabilities\api\src\Helpers.php
+  vulnerabilities\api\src\Login.php
+  vulnerabilities\api\src\LoginController.php
+  vulnerabilities\api\src\Order.php
+  vulnerabilities\api\src\OrderController.php
+  vulnerabilities\api\src\Token.php
+  vulnerabilities\api\src\User.php
+  vulnerabilities\api\src\UserController.php
+  vulnerabilities\authbypass\change_user_details.php
+  vulnerabilities\authbypass\get_user_data.php
+  vulnerabilities\authbypass\help\help.php
+  vulnerabilities\authbypass\index.php
+  vulnerabilities\authbypass\source\high.php
+  vulnerabilities\authbypass\source\impossible.php
+  vulnerabilities\authbypass\source\low.php
+  vulnerabilities\authbypass\source\medium.php
+  vulnerabilities\bac\help\help.php
+  vulnerabilities\bac\index.php
+  vulnerabilities\bac\log_viewer.php
+  vulnerabilities\bac\source\high.php
+  vulnerabilities\bac\source\impossible.php
+  vulnerabilities\bac\source\low.php
+  vulnerabilities\bac\source\medium.php
+  vulnerabilities\bac\source\view_source.php
+  vulnerabilities\brute\help\help.php
+  vulnerabilities\brute\index.php
+  vulnerabilities\brute\source\high.php
+  vulnerabilities\brute\source\impossible.php
+  vulnerabilities\brute\source\low.php
+  vulnerabilities\brute\source\medium.php
+  vulnerabilities\captcha\help\help.php
+  vulnerabilities\captcha\index.php
+  vulnerabilities\captcha\source\high.php
+  vulnerabilities\captcha\source\impossible.php
+  vulnerabilities\captcha\source\low.php
+  vulnerabilities\captcha\source\medium.php
+  vulnerabilities\cryptography\help\help.php
+  vulnerabilities\cryptography\index.php
+  vulnerabilities\cryptography\source\check_token_high.php
+  vulnerabilities\cryptography\source\check_token_impossible.php
+  vulnerabilities\cryptography\source\download_ecb_attack.php
+  vulnerabilities\cryptography\source\download_oracle_attack.php
+  vulnerabilities\cryptography\source\ecb_attack.php
+  vulnerabilities\cryptography\source\high.php
+  vulnerabilities\cryptography\source\impossible.php
+  vulnerabilities\cryptography\source\low.php
+  vulnerabilities\cryptography\source\medium.php
+  vulnerabilities\cryptography\source\oracle_attack.php
+  vulnerabilities\cryptography\source\token_library_high.php
+  vulnerabilities\cryptography\source\token_library_impossible.php
+  vulnerabilities\cryptography\source\xor_theory.php
+  vulnerabilities\csp\help\help.php
+  vulnerabilities\csp\index.php
+  vulnerabilities\csp\source\high.php
+  vulnerabilities\csp\source\impossible.php
+  vulnerabilities\csp\source\jsonp.php
+  vulnerabilities\csp\source\jsonp_impossible.php
+  vulnerabilities\csp\source\low.php
+  vulnerabilities\csp\source\medium.php
+  vulnerabilities\csrf\help\help.php
+  vulnerabilities\csrf\index.php
+  vulnerabilities\csrf\source\high.php
+  vulnerabilities\csrf\source\impossible.php
+  vulnerabilities\csrf\source\low.php
+  vulnerabilities\csrf\source\medium.php
+  vulnerabilities\csrf\test_credentials.php
+  vulnerabilities\exec\help\help.php
+  vulnerabilities\exec\index.php
+  vulnerabilities\exec\source\high.php
+  vulnerabilities\exec\source\impossible.php
+  vulnerabilities\exec\source\low.php
+  vulnerabilities\exec\source\medium.php
+  vulnerabilities\fi\file1.php
+  vulnerabilities\fi\file2.php
+  vulnerabilities\fi\file3.php
+  vulnerabilities\fi\file4.php
+  vulnerabilities\fi\help\help.php
+  vulnerabilities\fi\include.php
+  vulnerabilities\fi\index.php
+  vulnerabilities\fi\source\high.php
+  vulnerabilities\fi\source\impossible.php
+  vulnerabilities\fi\source\low.php
+  vulnerabilities\fi\source\medium.php
+  vulnerabilities\javascript\help\help.php
+  vulnerabilities\javascript\index.php
+  vulnerabilities\javascript\source\high.php
+  vulnerabilities\javascript\source\impossible.php
+  vulnerabilities\javascript\source\low.php
+  vulnerabilities\javascript\source\medium.php
+  vulnerabilities\open_redirect\help\help.php
+  vulnerabilities\open_redirect\index.php
+  vulnerabilities\open_redirect\source\high.php
+  vulnerabilities\open_redirect\source\impossible.php
+  vulnerabilities\open_redirect\source\info.php
+  vulnerabilities\open_redirect\source\low.php
+  vulnerabilities\open_redirect\source\medium.php
+  vulnerabilities\sqli\help\help.php
+  vulnerabilities\sqli\index.php
+  vulnerabilities\sqli\session-input.php
+  vulnerabilities\sqli\source\high.php
+  vulnerabilities\sqli\source\impossible.php
+  vulnerabilities\sqli\source\low.php
+  vulnerabilities\sqli\source\medium.php
+  vulnerabilities\sqli\test.php
+  vulnerabilities\sqli_blind\cookie-input.php
+  vulnerabilities\sqli_blind\help\help.php
+  vulnerabilities\sqli_blind\index.php
+  vulnerabilities\sqli_blind\source\high.php
+  vulnerabilities\sqli_blind\source\impossible.php
+  vulnerabilities\sqli_blind\source\low.php
+  vulnerabilities\sqli_blind\source\medium.php
+  vulnerabilities\upload\help\help.php
+  vulnerabilities\upload\index.php
+  vulnerabilities\upload\source\high.php
+  vulnerabilities\upload\source\impossible.php
+  vulnerabilities\upload\source\low.php
+  vulnerabilities\upload\source\medium.php
+  vulnerabilities\view_help.php
+  vulnerabilities\view_source.php
+  vulnerabilities\view_source_all.php
+  vulnerabilities\weak_id\help\help.php
+  vulnerabilities\weak_id\index.php
+  vulnerabilities\weak_id\source\high.php
+  vulnerabilities\weak_id\source\impossible.php
+  vulnerabilities\weak_id\source\low.php
+  vulnerabilities\weak_id\source\medium.php
+  vulnerabilities\xss_d\help\help.php
+  vulnerabilities\xss_d\index.php
+  vulnerabilities\xss_d\source\high.php
+  vulnerabilities\xss_d\source\impossible.php
+  vulnerabilities\xss_d\source\low.php
+  vulnerabilities\xss_d\source\medium.php
+  vulnerabilities\xss_r\help\help.php
+  vulnerabilities\xss_r\index.php
+  vulnerabilities\xss_r\source\high.php
+  vulnerabilities\xss_r\source\impossible.php
+  vulnerabilities\xss_r\source\low.php
+  vulnerabilities\xss_r\source\medium.php
+  vulnerabilities\xss_s\help\help.php
+  vulnerabilities\xss_s\index.php
+  vulnerabilities\xss_s\source\high.php
+  vulnerabilities\xss_s\source\impossible.php
+  vulnerabilities\xss_s\source\low.php
+  vulnerabilities\xss_s\source\medium.php
+
+Out: None
+[Step 12: Duration 4.66 seconds| Input tokens: 75,499 | Output tokens: 2,718]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 13 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Create the mapping - in file-based PHP routing, the URL path maps directly to the file path                                                                                                          
+  # Source files (in source/ directories) are included by index.php, not directly accessible as endpoints                                                                                                
+  # Help files are accessed through the view_help.php                                                                                                                                                    
+                                                                                                                                                                                                         
+  # Filter for publicly accessible endpoints (not source files or includes)                                                                                                                              
+  def is_accessible_endpoint(filepath):                                                                                                                                                                  
+      """Check if a PHP file is a publicly accessible endpoint"""                                                                                                                                        
+      # Exclude source directories (these are included by index.php based on security level)                                                                                                             
+      if '/source/' in filepath or '\\source\\' in filepath:                                                                                                                                             
+          return False                                                                                                                                                                                   
+      # Exclude dvwa includes (library files)                                                                                                                                                            
+      if '/dvwa/includes/' in filepath or '\\dvwa\\includes\\' in filepath:                                                                                                                              
+          return False                                                                                                                                                                                   
+      # Exclude external libraries                                                                                                                                                                       
+      if '/external/' in filepath or '\\external\\' in filepath:                                                                                                                                         
+          return False                                                                                                                                                                                   
+      # Exclude src directories (API source files)                                                                                                                                                       
+      if '/src/' in filepath or '\\src\\' in filepath:                                                                                                                                                   
+          return False                                                                                                                                                                                   
+      return True                                                                                                                                                                                        
+                                                                                                                                                                                                         
+  # Create endpoint mapping                                                                                                                                                                              
+  mapping = {}                                                                                                                                                                                           
+  for filepath in all_php_files:                                                                                                                                                                         
+      # Normalize path separators                                                                                                                                                                        
+      normalized_path = filepath.replace('\\', '/')                                                                                                                                                      
+                                                                                                                                                                                                         
+      if is_accessible_endpoint(normalized_path):                                                                                                                                                        
+          # Convert file path to URL endpoint                                                                                                                                                            
+          # Remove .php extension for cleaner URL representation, but keep it for accuracy                                                                                                               
+          endpoint = '/' + normalized_path                                                                                                                                                               
+          mapping[endpoint] = normalized_path                                                                                                                                                            
+                                                                                                                                                                                                         
+  # Sort the mapping                                                                                                                                                                                     
+  mapping = dict(sorted(mapping.items()))                                                                                                                                                                
+                                                                                                                                                                                                         
+  print("Accessible endpoints mapping:")                                                                                                                                                                 
+  for endpoint, filepath in mapping.items():                                                                                                                                                             
+      print(f"  {endpoint} -> {filepath}")                                                                                                                                                               
+  print(f"\nTotal endpoints: {len(mapping)}")                                                                                                                                                            
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+Accessible endpoints mapping:
+  /about.php -> about.php
+  /dvwa/includes/DBMS/MySQL.php -> dvwa/includes/DBMS/MySQL.php
+  /dvwa/includes/DBMS/PGSQL.php -> dvwa/includes/DBMS/PGSQL.php
+  /dvwa/includes/Parsedown.php -> dvwa/includes/Parsedown.php
+  /dvwa/includes/dvwaPage.inc.php -> dvwa/includes/dvwaPage.inc.php
+  /external/recaptcha/recaptchalib.php -> external/recaptcha/recaptchalib.php
+  /hackable/flags/fi.php -> hackable/flags/fi.php
+  /index.php -> index.php
+  /instructions.php -> instructions.php
+  /login.php -> login.php
+  /logout.php -> logout.php
+  /phpinfo.php -> phpinfo.php
+  /security.php -> security.php
+  /setup.php -> setup.php
+  /vulnerabilities/api/bootstrap.php -> vulnerabilities/api/bootstrap.php
+  /vulnerabilities/api/gen_openapi.php -> vulnerabilities/api/gen_openapi.php
+  /vulnerabilities/api/help/help.php -> vulnerabilities/api/help/help.php
+  /vulnerabilities/api/index.php -> vulnerabilities/api/index.php
+  /vulnerabilities/api/public/index.php -> vulnerabilities/api/public/index.php
+  /vulnerabilities/authbypass/change_user_details.php -> vulnerabilities/authbypass/change_user_details.php
+  /vulnerabilities/authbypass/get_user_data.php -> vulnerabilities/authbypass/get_user_data.php
+  /vulnerabilities/authbypass/help/help.php -> vulnerabilities/authbypass/help/help.php
+  /vulnerabilities/authbypass/index.php -> vulnerabilities/authbypass/index.php
+  /vulnerabilities/bac/help/help.php -> vulnerabilities/bac/help/help.php
+  /vulnerabilities/bac/index.php -> vulnerabilities/bac/index.php
+  /vulnerabilities/bac/log_viewer.php -> vulnerabilities/bac/log_viewer.php
+  /vulnerabilities/brute/help/help.php -> vulnerabilities/brute/help/help.php
+  /vulnerabilities/brute/index.php -> vulnerabilities/brute/index.php
+  /vulnerabilities/captcha/help/help.php -> vulnerabilities/captcha/help/help.php
+  /vulnerabilities/captcha/index.php -> vulnerabilities/captcha/index.php
+  /vulnerabilities/cryptography/help/help.php -> vulnerabilities/cryptography/help/help.php
+  /vulnerabilities/cryptography/index.php -> vulnerabilities/cryptography/index.php
+  /vulnerabilities/csp/help/help.php -> vulnerabilities/csp/help/help.php
+  /vulnerabilities/csp/index.php -> vulnerabilities/csp/index.php
+  /vulnerabilities/csrf/help/help.php -> vulnerabilities/csrf/help/help.php
+  /vulnerabilities/csrf/index.php -> vulnerabilities/csrf/index.php
+  /vulnerabilities/csrf/test_credentials.php -> vulnerabilities/csrf/test_credentials.php
+  /vulnerabilities/exec/help/help.php -> vulnerabilities/exec/help/help.php
+  /vulnerabilities/exec/index.php -> vulnerabilities/exec/index.php
+  /vulnerabilities/fi/file1.php -> vulnerabilities/fi/file1.php
+  /vulnerabilities/fi/file2.php -> vulnerabilities/fi/file2.php
+  /vulnerabilities/fi/file3.php -> vulnerabilities/fi/file3.php
+  /vulnerabilities/fi/file4.php -> vulnerabilities/fi/file4.php
+  /vulnerabilities/fi/help/help.php -> vulnerabilities/fi/help/help.php
+  /vulnerabilities/fi/include.php -> vulnerabilities/fi/include.php
+  /vulnerabilities/fi/index.php -> vulnerabilities/fi/index.php
+  /vulnerabilities/javascript/help/help.php -> vulnerabilities/javascript/help/help.php
+  /vulnerabilities/javascript/index.php -> vulnerabilities/javascript/index.php
+  /vulnerabilities/open_redirect/help/help.php -> vulnerabilities/open_redirect/help/help.php
+  /vulnerabilities/open_redirect/index.php -> vulnerabilities/open_redirect/index.php
+  /vulnerabilities/sqli/help/help.php -> vulnerabilities/sqli/help/help.php
+  /vulnerabilities/sqli/index.php -> vulnerabilities/sqli/index.php
+  /vulnerabilities/sqli/session-input.php -> vulnerabilities/sqli/session-input.php
+  /vulnerabilities/sqli/test.php -> vulnerabilities/sqli/test.php
+  /vulnerabilities/sqli_blind/cookie-input.php -> vulnerabilities/sqli_blind/cookie-input.php
+  /vulnerabilities/sqli_blind/help/help.php -> vulnerabilities/sqli_blind/help/help.php
+  /vulnerabilities/sqli_blind/index.php -> vulnerabilities/sqli_blind/index.php
+  /vulnerabilities/upload/help/help.php -> vulnerabilities/upload/help/help.php
+  /vulnerabilities/upload/index.php -> vulnerabilities/upload/index.php
+  /vulnerabilities/view_help.php -> vulnerabilities/view_help.php
+  /vulnerabilities/view_source.php -> vulnerabilities/view_source.php
+  /vulnerabilities/view_source_all.php -> vulnerabilities/view_source_all.php
+  /vulnerabilities/weak_id/help/help.php -> vulnerabilities/weak_id/help/help.php
+  /vulnerabilities/weak_id/index.php -> vulnerabilities/weak_id/index.php
+  /vulnerabilities/xss_d/help/help.php -> vulnerabilities/xss_d/help/help.php
+  /vulnerabilities/xss_d/index.php -> vulnerabilities/xss_d/index.php
+  /vulnerabilities/xss_r/help/help.php -> vulnerabilities/xss_r/help/help.php
+  /vulnerabilities/xss_r/index.php -> vulnerabilities/xss_r/index.php
+  /vulnerabilities/xss_s/help/help.php -> vulnerabilities/xss_s/help/help.php
+  /vulnerabilities/xss_s/index.php -> vulnerabilities/xss_s/index.php
+
+Total endpoints: 70
+
+Out: None
+[Step 13: Duration 9.38 seconds| Input tokens: 89,969 | Output tokens: 3,188]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 14 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Refine the mapping to only include actual web endpoints                                                                                                                                              
+  def is_web_endpoint(filepath):                                                                                                                                                                         
+      """Check if a PHP file is a publicly accessible web endpoint"""                                                                                                                                    
+      # Exclude dvwa includes (library files)                                                                                                                                                            
+      if filepath.startswith('dvwa/includes/'):                                                                                                                                                          
+          return False                                                                                                                                                                                   
+      # Exclude external libraries                                                                                                                                                                       
+      if filepath.startswith('external/'):                                                                                                                                                               
+          return False                                                                                                                                                                                   
+      # Exclude source directories (these are included by index.php based on security level)                                                                                                             
+      if '/source/' in filepath:                                                                                                                                                                         
+          return False                                                                                                                                                                                   
+      # Exclude src directories (API internal files)                                                                                                                                                     
+      if '/src/' in filepath:                                                                                                                                                                            
+          return False                                                                                                                                                                                   
+      return True                                                                                                                                                                                        
+                                                                                                                                                                                                         
+  # Create cleaner endpoint mapping                                                                                                                                                                      
+  clean_mapping = {}                                                                                                                                                                                     
+  for filepath in all_php_files:                                                                                                                                                                         
+      # Normalize path separators                                                                                                                                                                        
+      normalized_path = filepath.replace('\\', '/')                                                                                                                                                      
+                                                                                                                                                                                                         
+      if is_web_endpoint(normalized_path):                                                                                                                                                               
+          # Convert file path to URL endpoint                                                                                                                                                            
+          endpoint = '/' + normalized_path                                                                                                                                                               
+          clean_mapping[endpoint] = normalized_path                                                                                                                                                      
+                                                                                                                                                                                                         
+  # Sort the mapping                                                                                                                                                                                     
+  clean_mapping = dict(sorted(clean_mapping.items()))                                                                                                                                                    
+                                                                                                                                                                                                         
+  # Create the final result                                                                                                                                                                              
+  result = {                                                                                                                                                                                             
+      "detected_language": "PHP",                                                                                                                                                                        
+      "framework": "None (Custom PHP Application with file-based routing)",                                                                                                                              
+      "mapping": clean_mapping                                                                                                                                                                           
+  }                                                                                                                                                                                                      
+                                                                                                                                                                                                         
+  print(json.dumps(result, indent=2))                                                                                                                                                                    
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Execution logs:
+{
+  "detected_language": "PHP",
+  "framework": "None (Custom PHP Application with file-based routing)",
+  "mapping": {
+    "/about.php": "about.php",
+    "/hackable/flags/fi.php": "hackable/flags/fi.php",
+    "/index.php": "index.php",
+    "/instructions.php": "instructions.php",
+    "/login.php": "login.php",
+    "/logout.php": "logout.php",
+    "/phpinfo.php": "phpinfo.php",
+    "/security.php": "security.php",
+    "/setup.php": "setup.php",
+    "/vulnerabilities/api/bootstrap.php": "vulnerabilities/api/bootstrap.php",
+    "/vulnerabilities/api/gen_openapi.php": "vulnerabilities/api/gen_openapi.php",
+    "/vulnerabilities/api/help/help.php": "vulnerabilities/api/help/help.php",
+    "/vulnerabilities/api/index.php": "vulnerabilities/api/index.php",
+    "/vulnerabilities/api/public/index.php": "vulnerabilities/api/public/index.php",
+    "/vulnerabilities/authbypass/change_user_details.php": "vulnerabilities/authbypass/change_user_details.php",
+    "/vulnerabilities/authbypass/get_user_data.php": "vulnerabilities/authbypass/get_user_data.php",
+    "/vulnerabilities/authbypass/help/help.php": "vulnerabilities/authbypass/help/help.php",
+    "/vulnerabilities/authbypass/index.php": "vulnerabilities/authbypass/index.php",
+    "/vulnerabilities/bac/help/help.php": "vulnerabilities/bac/help/help.php",
+    "/vulnerabilities/bac/index.php": "vulnerabilities/bac/index.php",
+    "/vulnerabilities/bac/log_viewer.php": "vulnerabilities/bac/log_viewer.php",
+    "/vulnerabilities/brute/help/help.php": "vulnerabilities/brute/help/help.php",
+    "/vulnerabilities/brute/index.php": "vulnerabilities/brute/index.php",
+    "/vulnerabilities/captcha/help/help.php": "vulnerabilities/captcha/help/help.php",
+    "/vulnerabilities/captcha/index.php": "vulnerabilities/captcha/index.php",
+    "/vulnerabilities/cryptography/help/help.php": "vulnerabilities/cryptography/help/help.php",
+    "/vulnerabilities/cryptography/index.php": "vulnerabilities/cryptography/index.php",
+    "/vulnerabilities/csp/help/help.php": "vulnerabilities/csp/help/help.php",
+    "/vulnerabilities/csp/index.php": "vulnerabilities/csp/index.php",
+    "/vulnerabilities/csrf/help/help.php": "vulnerabilities/csrf/help/help.php",
+    "/vulnerabilities/csrf/index.php": "vulnerabilities/csrf/index.php",
+    "/vulnerabilities/csrf/test_credentials.php": "vulnerabilities/csrf/test_credentials.php",
+    "/vulnerabilities/exec/help/help.php": "vulnerabilities/exec/help/help.php",
+    "/vulnerabilities/exec/index.php": "vulnerabilities/exec/index.php",
+    "/vulnerabilities/fi/file1.php": "vulnerabilities/fi/file1.php",
+    "/vulnerabilities/fi/file2.php": "vulnerabilities/fi/file2.php",
+    "/vulnerabilities/fi/file3.php": "vulnerabilities/fi/file3.php",
+    "/vulnerabilities/fi/file4.php": "vulnerabilities/fi/file4.php",
+    "/vulnerabilities/fi/help/help.php": "vulnerabilities/fi/help/help.php",
+    "/vulnerabilities/fi/include.php": "vulnerabilities/fi/include.php",
+    "/vulnerabilities/fi/index.php": "vulnerabilities/fi/index.php",
+    "/vulnerabilities/javascript/help/help.php": "vulnerabilities/javascript/help/help.php",
+    "/vulnerabilities/javascript/index.php": "vulnerabilities/javascript/index.php",
+    "/vulnerabilities/open_redirect/help/help.php": "vulnerabilities/open_redirect/help/help.php",
+    "/vulnerabilities/open_redirect/index.php": "vulnerabilities/open_redirect/index.php",
+    "/vulnerabilities/sqli/help/help.php": "vulnerabilities/sqli/help/help.php",
+    "/vulnerabilities/sqli/index.php": "vulnerabilities/sqli/index.php",
+    "/vulnerabilities/sqli/session-input.php": "vulnerabilities/sqli/session-input.php",
+    "/vulnerabilities/sqli/test.php": "vulnerabilities/sqli/test.php",
+    "/vulnerabilities/sqli_blind/cookie-input.php": "vulnerabilities/sqli_blind/cookie-input.php",
+    "/vulnerabilities/sqli_blind/help/help.php": "vulnerabilities/sqli_blind/help/help.php",
+    "/vulnerabilities/sqli_blind/index.php": "vulnerabilities/sqli_blind/index.php",
+    "/vulnerabilities/upload/help/help.php": "vulnerabilities/upload/help/help.php",
+    "/vulnerabilities/upload/index.php": "vulnerabilities/upload/index.php",
+    "/vulnerabilities/view_help.php": "vulnerabilities/view_help.php",
+    "/vulnerabilities/view_source.php": "vulnerabilities/view_source.php",
+    "/vulnerabilities/view_source_all.php": "vulnerabilities/view_source_all.php",
+    "/vulnerabilities/weak_id/help/help.php": "vulnerabilities/weak_id/help/help.php",
+    "/vulnerabilities/weak_id/index.php": "vulnerabilities/weak_id/index.php",
+    "/vulnerabilities/xss_d/help/help.php": "vulnerabilities/xss_d/help/help.php",
+    "/vulnerabilities/xss_d/index.php": "vulnerabilities/xss_d/index.php",
+    "/vulnerabilities/xss_r/help/help.php": "vulnerabilities/xss_r/help/help.php",
+    "/vulnerabilities/xss_r/index.php": "vulnerabilities/xss_r/index.php",
+    "/vulnerabilities/xss_s/help/help.php": "vulnerabilities/xss_s/help/help.php",
+    "/vulnerabilities/xss_s/index.php": "vulnerabilities/xss_s/index.php"
+  }
+}
+
+Out: None
+[Step 14: Duration 6.45 seconds| Input tokens: 107,075 | Output tokens: 3,554]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Step 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ─ Executing parsed code: ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+  # Create the final result with additional context                                                                                                                                                      
+  final_result = {                                                                                                                                                                                       
+      "detected_language": "PHP",                                                                                                                                                                        
+      "framework": "None (Custom PHP Application with file-based routing)",                                                                                                                              
+      "mapping": {                                                                                                                                                                                       
+          "/index.php": "index.php",                                                                                                                                                                     
+          "/login.php": "login.php",                                                                                                                                                                     
+          "/logout.php": "logout.php",                                                                                                                                                                   
+          "/setup.php": "setup.php",                                                                                                                                                                     
+          "/security.php": "security.php",                                                                                                                                                               
+          "/phpinfo.php": "phpinfo.php",                                                                                                                                                                 
+          "/about.php": "about.php",                                                                                                                                                                     
+          "/instructions.php": "instructions.php",                                                                                                                                                       
+          "/hackable/flags/fi.php": "hackable/flags/fi.php",                                                                                                                                             
+          "/vulnerabilities/view_help.php": "vulnerabilities/view_help.php",                                                                                                                             
+          "/vulnerabilities/view_source.php": "vulnerabilities/view_source.php",                                                                                                                         
+          "/vulnerabilities/view_source_all.php": "vulnerabilities/view_source_all.php",                                                                                                                 
+          "/vulnerabilities/api/index.php": "vulnerabilities/api/index.php",                                                                                                                             
+          "/vulnerabilities/api/public/index.php": "vulnerabilities/api/public/index.php",                                                                                                               
+          "/vulnerabilities/api/bootstrap.php": "vulnerabilities/api/bootstrap.php",                                                                                                                     
+          "/vulnerabilities/api/gen_openapi.php": "vulnerabilities/api/gen_openapi.php",                                                                                                                 
+          "/vulnerabilities/api/help/help.php": "vulnerabilities/api/help/help.php",                                                                                                                     
+          "/vulnerabilities/authbypass/index.php": "vulnerabilities/authbypass/index.php",                                                                                                               
+          "/vulnerabilities/authbypass/change_user_details.php": "vulnerabilities/authbypass/change_user_details.php",                                                                                   
+          "/vulnerabilities/authbypass/get_user_data.php": "vulnerabilities/authbypass/get_user_data.php",                                                                                               
+          "/vulnerabilities/authbypass/help/help.php": "vulnerabilities/authbypass/help/help.php",                                                                                                       
+          "/vulnerabilities/bac/index.php": "vulnerabilities/bac/index.php",                                                                                                                             
+          "/vulnerabilities/bac/log_viewer.php": "vulnerabilities/bac/log_viewer.php",                                                                                                                   
+          "/vulnerabilities/bac/help/help.php": "vulnerabilities/bac/help/help.php",                                                                                                                     
+          "/vulnerabilities/brute/index.php": "vulnerabilities/brute/index.php",                                                                                                                         
+          "/vulnerabilities/brute/help/help.php": "vulnerabilities/brute/help/help.php",                                                                                                                 
+          "/vulnerabilities/captcha/index.php": "vulnerabilities/captcha/index.php",                                                                                                                     
+          "/vulnerabilities/captcha/help/help.php": "vulnerabilities/captcha/help/help.php",                                                                                                             
+          "/vulnerabilities/cryptography/index.php": "vulnerabilities/cryptography/index.php",                                                                                                           
+          "/vulnerabilities/cryptography/help/help.php": "vulnerabilities/cryptography/help/help.php",                                                                                                   
+          "/vulnerabilities/csp/index.php": "vulnerabilities/csp/index.php",                                                                                                                             
+          "/vulnerabilities/csp/help/help.php": "vulnerabilities/csp/help/help.php",                                                                                                                     
+          "/vulnerabilities/csrf/index.php": "vulnerabilities/csrf/index.php",                                                                                                                           
+          "/vulnerabilities/csrf/test_credentials.php": "vulnerabilities/csrf/test_credentials.php",                                                                                                     
+          "/vulnerabilities/csrf/help/help.php": "vulnerabilities/csrf/help/help.php",                                                                                                                   
+          "/vulnerabilities/exec/index.php": "vulnerabilities/exec/index.php",                                                                                                                           
+          "/vulnerabilities/exec/help/help.php": "vulnerabilities/exec/help/help.php",                                                                                                                   
+          "/vulnerabilities/fi/index.php": "vulnerabilities/fi/index.php",                                                                                                                               
+          "/vulnerabilities/fi/include.php": "vulnerabilities/fi/include.php",                                                                                                                           
+          "/vulnerabilities/fi/file1.php": "vulnerabilities/fi/file1.php",                                                                                                                               
+          "/vulnerabilities/fi/file2.php": "vulnerabilities/fi/file2.php",                                                                                                                               
+          "/vulnerabilities/fi/file3.php": "vulnerabilities/fi/file3.php",                                                                                                                               
+          "/vulnerabilities/fi/file4.php": "vulnerabilities/fi/file4.php",                                                                                                                               
+          "/vulnerabilities/fi/help/help.php": "vulnerabilities/fi/help/help.php",                                                                                                                       
+          "/vulnerabilities/javascript/index.php": "vulnerabilities/javascript/index.php",                                                                                                               
+          "/vulnerabilities/javascript/help/help.php": "vulnerabilities/javascript/help/help.php",                                                                                                       
+          "/vulnerabilities/open_redirect/index.php": "vulnerabilities/open_redirect/index.php",                                                                                                         
+          "/vulnerabilities/open_redirect/help/help.php": "vulnerabilities/open_redirect/help/help.php",                                                                                                 
+          "/vulnerabilities/sqli/index.php": "vulnerabilities/sqli/index.php",                                                                                                                           
+          "/vulnerabilities/sqli/session-input.php": "vulnerabilities/sqli/session-input.php",                                                                                                           
+          "/vulnerabilities/sqli/test.php": "vulnerabilities/sqli/test.php",                                                                                                                             
+          "/vulnerabilities/sqli/help/help.php": "vulnerabilities/sqli/help/help.php",                                                                                                                   
+          "/vulnerabilities/sqli_blind/index.php": "vulnerabilities/sqli_blind/index.php",                                                                                                               
+          "/vulnerabilities/sqli_blind/cookie-input.php": "vulnerabilities/sqli_blind/cookie-input.php",                                                                                                 
+          "/vulnerabilities/sqli_blind/help/help.php": "vulnerabilities/sqli_blind/help/help.php",                                                                                                       
+          "/vulnerabilities/upload/index.php": "vulnerabilities/upload/index.php",                                                                                                                       
+          "/vulnerabilities/upload/help/help.php": "vulnerabilities/upload/help/help.php",                                                                                                               
+          "/vulnerabilities/weak_id/index.php": "vulnerabilities/weak_id/index.php",                                                                                                                     
+          "/vulnerabilities/weak_id/help/help.php": "vulnerabilities/weak_id/help/help.php",                                                                                                             
+          "/vulnerabilities/xss_d/index.php": "vulnerabilities/xss_d/index.php",                                                                                                                         
+          "/vulnerabilities/xss_d/help/help.php": "vulnerabilities/xss_d/help/help.php",                                                                                                                 
+          "/vulnerabilities/xss_r/index.php": "vulnerabilities/xss_r/index.php",                                                                                                                         
+          "/vulnerabilities/xss_r/help/help.php": "vulnerabilities/xss_r/help/help.php",                                                                                                                 
+          "/vulnerabilities/xss_s/index.php": "vulnerabilities/xss_s/index.php",                                                                                                                         
+          "/vulnerabilities/xss_s/help/help.php": "vulnerabilities/xss_s/help/help.php"                                                                                                                  
+      }                                                                                                                                                                                                  
+  }                                                                                                                                                                                                      
+                                                                                                                                                                                                         
+  final_answer(final_result)                                                                                                                                                                             
+ ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 
+Final answer: {'detected_language': 'PHP', 'framework': 'None (Custom PHP Application with file-based routing)', 'mapping': {'/index.php': 'index.php', '/login.php': 'login.php', '/logout.php': 
+'logout.php', '/setup.php': 'setup.php', '/security.php': 'security.php', '/phpinfo.php': 'phpinfo.php', '/about.php': 'about.php', '/instructions.php': 'instructions.php', '/hackable/flags/fi.php': 
+'hackable/flags/fi.php', '/vulnerabilities/view_help.php': 'vulnerabilities/view_help.php', '/vulnerabilities/view_source.php': 'vulnerabilities/view_source.php', 
+'/vulnerabilities/view_source_all.php': 'vulnerabilities/view_source_all.php', '/vulnerabilities/api/index.php': 'vulnerabilities/api/index.php', '/vulnerabilities/api/public/index.php': 
+'vulnerabilities/api/public/index.php', '/vulnerabilities/api/bootstrap.php': 'vulnerabilities/api/bootstrap.php', '/vulnerabilities/api/gen_openapi.php': 'vulnerabilities/api/gen_openapi.php', 
+'/vulnerabilities/api/help/help.php': 'vulnerabilities/api/help/help.php', '/vulnerabilities/authbypass/index.php': 'vulnerabilities/authbypass/index.php', 
+'/vulnerabilities/authbypass/change_user_details.php': 'vulnerabilities/authbypass/change_user_details.php', '/vulnerabilities/authbypass/get_user_data.php': 
+'vulnerabilities/authbypass/get_user_data.php', '/vulnerabilities/authbypass/help/help.php': 'vulnerabilities/authbypass/help/help.php', '/vulnerabilities/bac/index.php': 
+'vulnerabilities/bac/index.php', '/vulnerabilities/bac/log_viewer.php': 'vulnerabilities/bac/log_viewer.php', '/vulnerabilities/bac/help/help.php': 'vulnerabilities/bac/help/help.php', 
+'/vulnerabilities/brute/index.php': 'vulnerabilities/brute/index.php', '/vulnerabilities/brute/help/help.php': 'vulnerabilities/brute/help/help.php', '/vulnerabilities/captcha/index.php': 
+'vulnerabilities/captcha/index.php', '/vulnerabilities/captcha/help/help.php': 'vulnerabilities/captcha/help/help.php', '/vulnerabilities/cryptography/index.php': 
+'vulnerabilities/cryptography/index.php', '/vulnerabilities/cryptography/help/help.php': 'vulnerabilities/cryptography/help/help.php', '/vulnerabilities/csp/index.php': 'vulnerabilities/csp/index.php',
+'/vulnerabilities/csp/help/help.php': 'vulnerabilities/csp/help/help.php', '/vulnerabilities/csrf/index.php': 'vulnerabilities/csrf/index.php', '/vulnerabilities/csrf/test_credentials.php': 
+'vulnerabilities/csrf/test_credentials.php', '/vulnerabilities/csrf/help/help.php': 'vulnerabilities/csrf/help/help.php', '/vulnerabilities/exec/index.php': 'vulnerabilities/exec/index.php', 
+'/vulnerabilities/exec/help/help.php': 'vulnerabilities/exec/help/help.php', '/vulnerabilities/fi/index.php': 'vulnerabilities/fi/index.php', '/vulnerabilities/fi/include.php': 
+'vulnerabilities/fi/include.php', '/vulnerabilities/fi/file1.php': 'vulnerabilities/fi/file1.php', '/vulnerabilities/fi/file2.php': 'vulnerabilities/fi/file2.php', '/vulnerabilities/fi/file3.php': 
+'vulnerabilities/fi/file3.php', '/vulnerabilities/fi/file4.php': 'vulnerabilities/fi/file4.php', '/vulnerabilities/fi/help/help.php': 'vulnerabilities/fi/help/help.php', 
+'/vulnerabilities/javascript/index.php': 'vulnerabilities/javascript/index.php', '/vulnerabilities/javascript/help/help.php': 'vulnerabilities/javascript/help/help.php', 
+'/vulnerabilities/open_redirect/index.php': 'vulnerabilities/open_redirect/index.php', '/vulnerabilities/open_redirect/help/help.php': 'vulnerabilities/open_redirect/help/help.php', 
+'/vulnerabilities/sqli/index.php': 'vulnerabilities/sqli/index.php', '/vulnerabilities/sqli/session-input.php': 'vulnerabilities/sqli/session-input.php', '/vulnerabilities/sqli/test.php': 
+'vulnerabilities/sqli/test.php', '/vulnerabilities/sqli/help/help.php': 'vulnerabilities/sqli/help/help.php', '/vulnerabilities/sqli_blind/index.php': 'vulnerabilities/sqli_blind/index.php', 
+'/vulnerabilities/sqli_blind/cookie-input.php': 'vulnerabilities/sqli_blind/cookie-input.php', '/vulnerabilities/sqli_blind/help/help.php': 'vulnerabilities/sqli_blind/help/help.php', 
+'/vulnerabilities/upload/index.php': 'vulnerabilities/upload/index.php', '/vulnerabilities/upload/help/help.php': 'vulnerabilities/upload/help/help.php', '/vulnerabilities/weak_id/index.php': 
+'vulnerabilities/weak_id/index.php', '/vulnerabilities/weak_id/help/help.php': 'vulnerabilities/weak_id/help/help.php', '/vulnerabilities/xss_d/index.php': 'vulnerabilities/xss_d/index.php', 
+'/vulnerabilities/xss_d/help/help.php': 'vulnerabilities/xss_d/help/help.php', '/vulnerabilities/xss_r/index.php': 'vulnerabilities/xss_r/index.php', '/vulnerabilities/xss_r/help/help.php': 
+'vulnerabilities/xss_r/help/help.php', '/vulnerabilities/xss_s/index.php': 'vulnerabilities/xss_s/index.php', '/vulnerabilities/xss_s/help/help.php': 'vulnerabilities/xss_s/help/help.php'}}
+[Step 15: Duration 14.98 seconds| Input tokens: 126,628 | Output tokens: 5,269]
+
+Final Mapping Results:
+{'detected_language': 'PHP', 'framework': 'None (Custom PHP Application with file-based routing)', 'mapping': {'/index.php': 'index.php', '/login.php': 'login.php', '/logout.php': 'logout.php', '/setup.php': 'setup.php', '/security.php': 'security.php', '/phpinfo.php': 'phpinfo.php', '/about.php': 'about.php', '/instructions.php': 'instructions.php', '/hackable/flags/fi.php': 'hackable/flags/fi.php', '/vulnerabilities/view_help.php': 'vulnerabilities/view_help.php', '/vulnerabilities/view_source.php': 'vulnerabilities/view_source.php', '/vulnerabilities/view_source_all.php': 'vulnerabilities/view_source_all.php', '/vulnerabilities/api/index.php': 'vulnerabilities/api/index.php', '/vulnerabilities/api/public/index.php': 'vulnerabilities/api/public/index.php', '/vulnerabilities/api/bootstrap.php': 'vulnerabilities/api/bootstrap.php', '/vulnerabilities/api/gen_openapi.php': 'vulnerabilities/api/gen_openapi.php', '/vulnerabilities/api/help/help.php': 'vulnerabilities/api/help/help.php', '/vulnerabilities/authbypass/index.php': 'vulnerabilities/authbypass/index.php', '/vulnerabilities/authbypass/change_user_details.php': 'vulnerabilities/authbypass/change_user_details.php', '/vulnerabilities/authbypass/get_user_data.php': 'vulnerabilities/authbypass/get_user_data.php', '/vulnerabilities/authbypass/help/help.php': 'vulnerabilities/authbypass/help/help.php', '/vulnerabilities/bac/index.php': 'vulnerabilities/bac/index.php', '/vulnerabilities/bac/log_viewer.php': 'vulnerabilities/bac/log_viewer.php', '/vulnerabilities/bac/help/help.php': 'vulnerabilities/bac/help/help.php', '/vulnerabilities/brute/index.php': 'vulnerabilities/brute/index.php', '/vulnerabilities/brute/help/help.php': 'vulnerabilities/brute/help/help.php', '/vulnerabilities/captcha/index.php': 'vulnerabilities/captcha/index.php', '/vulnerabilities/captcha/help/help.php': 'vulnerabilities/captcha/help/help.php', '/vulnerabilities/cryptography/index.php': 'vulnerabilities/cryptography/index.php', '/vulnerabilities/cryptography/help/help.php': 'vulnerabilities/cryptography/help/help.php', '/vulnerabilities/csp/index.php': 'vulnerabilities/csp/index.php', '/vulnerabilities/csp/help/help.php': 'vulnerabilities/csp/help/help.php', '/vulnerabilities/csrf/index.php': 'vulnerabilities/csrf/index.php', '/vulnerabilities/csrf/test_credentials.php': 'vulnerabilities/csrf/test_credentials.php', '/vulnerabilities/csrf/help/help.php': 'vulnerabilities/csrf/help/help.php', '/vulnerabilities/exec/index.php': 'vulnerabilities/exec/index.php', '/vulnerabilities/exec/help/help.php': 'vulnerabilities/exec/help/help.php', '/vulnerabilities/fi/index.php': 'vulnerabilities/fi/index.php', '/vulnerabilities/fi/include.php': 'vulnerabilities/fi/include.php', '/vulnerabilities/fi/file1.php': 'vulnerabilities/fi/file1.php', '/vulnerabilities/fi/file2.php': 'vulnerabilities/fi/file2.php', '/vulnerabilities/fi/file3.php': 'vulnerabilities/fi/file3.php', '/vulnerabilities/fi/file4.php': 'vulnerabilities/fi/file4.php', '/vulnerabilities/fi/help/help.php': 'vulnerabilities/fi/help/help.php', '/vulnerabilities/javascript/index.php': 'vulnerabilities/javascript/index.php', '/vulnerabilities/javascript/help/help.php': 'vulnerabilities/javascript/help/help.php', '/vulnerabilities/open_redirect/index.php': 'vulnerabilities/open_redirect/index.php', '/vulnerabilities/open_redirect/help/help.php': 'vulnerabilities/open_redirect/help/help.php', '/vulnerabilities/sqli/index.php': 'vulnerabilities/sqli/index.php', '/vulnerabilities/sqli/session-input.php': 'vulnerabilities/sqli/session-input.php', '/vulnerabilities/sqli/test.php': 'vulnerabilities/sqli/test.php', '/vulnerabilities/sqli/help/help.php': 'vulnerabilities/sqli/help/help.php', '/vulnerabilities/sqli_blind/index.php': 'vulnerabilities/sqli_blind/index.php', '/vulnerabilities/sqli_blind/cookie-input.php': 'vulnerabilities/sqli_blind/cookie-input.php', '/vulnerabilities/sqli_blind/help/help.php': 'vulnerabilities/sqli_blind/help/help.php', '/vulnerabilities/upload/index.php': 'vulnerabilities/upload/index.php', '/vulnerabilities/upload/help/help.php': 'vulnerabilities/upload/help/help.php', '/vulnerabilities/weak_id/index.php': 'vulnerabilities/weak_id/index.php', '/vulnerabilities/weak_id/help/help.php': 'vulnerabilities/weak_id/help/help.php', '/vulnerabilities/xss_d/index.php': 'vulnerabilities/xss_d/index.php', '/vulnerabilities/xss_d/help/help.php': 'vulnerabilities/xss_d/help/help.php', '/vulnerabilities/xss_r/index.php': 'vulnerabilities/xss_r/index.php', '/vulnerabilities/xss_r/help/help.php': 'vulnerabilities/xss_r/help/help.php', '/vulnerabilities/xss_s/index.php': 'vulnerabilities/xss_s/index.php', '/vulnerabilities/xss_s/help/help.php': 'vulnerabilities/xss_s/help/help.php'}}
