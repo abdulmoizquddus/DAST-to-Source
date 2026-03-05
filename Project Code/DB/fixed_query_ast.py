@@ -7,9 +7,9 @@ from dotenv import load_dotenv
 # Load environment variables
 load_dotenv()
 
-class FixedASTQuery:
+class WorkingASTQuery:
     """
-    Fixed AST query with proper SQL parameter handling
+    Working AST query with proper SQL parameter handling
     """
     
     def __init__(self):
@@ -31,7 +31,8 @@ class FixedASTQuery:
         )
         self.cursor = self.conn.cursor()
         
-        print(f"✅ Connected to {database} at {host}\\n")
+        print(f"✅ Connected to {database} at {host}")
+        print()
     
     def list_projects(self):
         """List all projects"""
@@ -56,10 +57,134 @@ class FixedASTQuery:
         print(tabulate(results, headers=headers, tablefmt='grid'))
         print()
     
+    def search_routes(self, path_pattern=None, project=None):
+        """Search for routes"""
+        
+        print("SEARCHING ROUTES")
+        if path_pattern:
+            print(f"Pattern: '{path_pattern}'")
+        if project:
+            print(f"Project: '{project}'")
+        print("="*80)
+        
+        # Simple query without placeholders in WHERE clause
+        query = """
+            SELECT 
+                p.project_name,
+                f.filepath,
+                f.ast_json
+            FROM files f
+            JOIN projects p ON f.project_id = p.project_id
+            WHERE (
+                f.ast_json::text LIKE '%app.get%'
+                OR f.ast_json::text LIKE '%app.post%'
+                OR f.ast_json::text LIKE '%app.put%'
+                OR f.ast_json::text LIKE '%app.delete%'
+                OR f.ast_json::text LIKE '%router.get%'
+                OR f.ast_json::text LIKE '%router.post%'
+            )
+        """
+        
+        params = []
+        
+        if path_pattern:
+            query += " AND f.ast_json::text LIKE %s"
+            params.append(f'%{path_pattern}%')
+        
+        if project:
+            query += " AND p.project_name = %s"
+            params.append(project)
+        
+        query += " LIMIT 50"
+        
+        print(f"DEBUG: Number of parameters: {len(params)}")
+        
+        # Execute
+        if params:
+            self.cursor.execute(query, tuple(params))
+        else:
+            self.cursor.execute(query)
+        
+        results = self.cursor.fetchall()
+        
+        if not results:
+            print("❌ No route files found")
+            return
+        
+        print(f"Found {len(results)} file(s) with routes")
+        print()
+        
+        all_routes = []
+        
+        for project_name, filepath, ast_json in results:
+            routes = self.extract_routes_from_ast(ast_json, path_pattern)
+            
+            for route in routes:
+                all_routes.append([
+                    project_name,
+                    os.path.basename(filepath),
+                    route['method'],
+                    route['path'],
+                    route['line'],
+                    route['handler'][:40] if route['handler'] else 'inline'
+                ])
+        
+        if all_routes:
+            headers = ['Project', 'File', 'Method', 'Path', 'Line', 'Handler']
+            print(tabulate(all_routes, headers=headers, tablefmt='grid'))
+            print(f"\\nFound {len(all_routes)} route(s)")
+        else:
+            print("❌ No routes found")
+            if path_pattern:
+                print(f"   (No routes matching '{path_pattern}')")
+    
+    def extract_routes_from_ast(self, ast_json, path_filter=None):
+        """Extract routes from AST"""
+        
+        routes = []
+        
+        def traverse(node):
+            if isinstance(node, dict):
+                node_type = node.get('type', '')
+                
+                if node_type == 'call_expression':
+                    text = node.get('text', '')
+                    
+                    for method in ['get', 'post', 'put', 'delete', 'patch']:
+                        if f'.{method}(' in text.lower():
+                            path = None
+                            handler = None
+                            
+                            for child in node.get('children', []):
+                                if child.get('type') == 'arguments':
+                                    args = [c for c in child.get('children', []) 
+                                           if c.get('type') not in [',', '(', ')']]
+                                    
+                                    if len(args) > 0 and args[0].get('type') == 'string':
+                                        path = args[0].get('text', '').strip('"\\'')
+                                    
+                                    if len(args) > 1:
+                                        handler = args[1].get('text', '')[:50]
+                            
+                            if path:
+                                if path_filter is None or path_filter.lower() in path.lower():
+                                    routes.append({
+                                        'method': method.upper(),
+                                        'path': path,
+                                        'line': node.get('start', {}).get('row', 0) + 1,
+                                        'handler': handler
+                                    })
+                
+                for child in node.get('children', []):
+                    traverse(child)
+        
+        traverse(ast_json)
+        return routes
+    
     def search_with_line_numbers(self, pattern, project=None):
         """Search AST and show exact line numbers"""
         
-        print(f"\\nSEARCHING FOR: '{pattern}'")
+        print(f"SEARCHING FOR: '{pattern}'")
         print("="*80)
         
         query = """
@@ -81,14 +206,15 @@ class FixedASTQuery:
         
         query += " ORDER BY p.project_name, f.filepath LIMIT 50"
         
-        self.cursor.execute(query, params)
+        self.cursor.execute(query, tuple(params))
         results = self.cursor.fetchall()
         
         if not results:
             print(f"❌ Pattern '{pattern}' not found")
             return
         
-        print(f"Found in {len(results)} file(s)\\n")
+        print(f"Found in {len(results)} file(s)")
+        print()
         
         all_matches = []
         
@@ -141,233 +267,10 @@ class FixedASTQuery:
         
         return unique_matches
     
-    def search_routes(self, path_pattern=None, project=None):
-        """Search for routes - FIXED VERSION"""
-        
-        print(f"\\nSEARCHING ROUTES")
-        if path_pattern:
-            print(f"Pattern: '{path_pattern}'")
-        print("="*80)
-        
-        # Build query dynamically
-        query = """
-            SELECT 
-                p.project_name,
-                f.filepath,
-                f.ast_json
-            FROM files f
-            JOIN projects p ON f.project_id = p.project_id
-            WHERE (
-                f.ast_json::text ILIKE '%app.get%'
-                OR f.ast_json::text ILIKE '%app.post%'
-                OR f.ast_json::text ILIKE '%app.put%'
-                OR f.ast_json::text ILIKE '%app.delete%'
-                OR f.ast_json::text ILIKE '%router.get%'
-                OR f.ast_json::text ILIKE '%router.post%'
-                OR f.ast_json::text ILIKE '%router.put%'
-                OR f.ast_json::text ILIKE '%router.delete%'
-            )
-        """
-        
-        params = []
-        
-        # Add path filter if provided
-        if path_pattern:
-            query += " AND f.ast_json::text ILIKE %s"
-            params.append(f'%{path_pattern}%')
-        
-        # Add project filter if provided
-        if project:
-            query += " AND p.project_name = %s"
-            params.append(project)
-        
-        query += " LIMIT 50"
-        
-        # Execute with proper params
-        if params:
-            self.cursor.execute(query, params)
-        else:
-            self.cursor.execute(query)
-        
-        results = self.cursor.fetchall()
-        
-        if not results:
-            print(f"❌ No route files found")
-            return
-        
-        print(f"Found {len(results)} file(s) with routes\\n")
-        
-        all_routes = []
-        
-        for project_name, filepath, ast_json in results:
-            routes = self.extract_routes_from_ast(ast_json, path_pattern)
-            
-            for route in routes:
-                all_routes.append([
-                    project_name,
-                    os.path.basename(filepath),
-                    route['method'],
-                    route['path'],
-                    route['line'],
-                    route['handler'][:40] if route['handler'] else 'inline'
-                ])
-        
-        if all_routes:
-            headers = ['Project', 'File', 'Method', 'Path', 'Line', 'Handler']
-            print(tabulate(all_routes, headers=headers, tablefmt='grid'))
-            print(f"\\nFound {len(all_routes)} route(s)")
-        else:
-            print(f"❌ No routes found")
-            if path_pattern:
-                print(f"   (No routes matching '{path_pattern}')")
-    
-    def extract_routes_from_ast(self, ast_json, path_filter=None):
-        """Extract routes from AST"""
-        
-        routes = []
-        
-        def traverse(node):
-            if isinstance(node, dict):
-                node_type = node.get('type', '')
-                
-                if node_type == 'call_expression':
-                    text = node.get('text', '')
-                    
-                    for method in ['get', 'post', 'put', 'delete', 'patch']:
-                        if f'.{method}(' in text.lower():
-                            path = None
-                            handler = None
-                            
-                            for child in node.get('children', []):
-                                if child.get('type') == 'arguments':
-                                    args = [c for c in child.get('children', []) 
-                                           if c.get('type') not in [',', '(', ')']]
-                                    
-                                    # First arg: path
-                                    if len(args) > 0 and args[0].get('type') == 'string':
-                                        path = args[0].get('text', '').strip('"\\'')
-                                    
-                                    # Second+ args: handlers
-                                    if len(args) > 1:
-                                        handler = args[1].get('text', '')[:50]
-                            
-                            if path:
-                                # Apply filter
-                                if path_filter is None or path_filter.lower() in path.lower():
-                                    routes.append({
-                                        'method': method.upper(),
-                                        'path': path,
-                                        'line': node.get('start', {}).get('row', 0) + 1,
-                                        'handler': handler
-                                    })
-                
-                for child in node.get('children', []):
-                    traverse(child)
-        
-        traverse(ast_json)
-        return routes
-    
-    def search_functions(self, function_pattern, project=None):
-        """Search for functions"""
-        
-        print(f"\\nSEARCHING FUNCTIONS FOR: '{function_pattern}'")
-        print("="*80)
-        
-        query = """
-            SELECT 
-                p.project_name,
-                f.filepath,
-                f.ast_json
-            FROM files f
-            JOIN projects p ON f.project_id = p.project_id
-            WHERE f.ast_json::text ILIKE %s
-        """
-        
-        params = [f'%{function_pattern}%']
-        
-        if project:
-            query += " AND p.project_name = %s"
-            params.append(project)
-        
-        query += " LIMIT 50"
-        
-        self.cursor.execute(query, params)
-        results = self.cursor.fetchall()
-        
-        if not results:
-            print(f"❌ No functions found matching '{function_pattern}'")
-            return
-        
-        all_functions = []
-        
-        for project_name, filepath, ast_json in results:
-            functions = self.extract_functions_from_ast(ast_json, function_pattern)
-            
-            for func in functions:
-                all_functions.append([
-                    project_name,
-                    os.path.basename(filepath),
-                    func['name'],
-                    func['type'],
-                    func['line'],
-                    ', '.join(func['params'][:3]) if func['params'] else 'none'
-                ])
-        
-        if all_functions:
-            headers = ['Project', 'File', 'Function', 'Type', 'Line', 'Parameters']
-            print(tabulate(all_functions, headers=headers, tablefmt='grid'))
-            print(f"\\nFound {len(all_functions)} function(s)")
-        else:
-            print(f"❌ No functions found")
-    
-    def extract_functions_from_ast(self, ast_json, name_filter=None):
-        """Extract functions from AST"""
-        
-        functions = []
-        
-        def traverse(node):
-            if isinstance(node, dict):
-                node_type = node.get('type', '')
-                
-                function_types = [
-                    'function_declaration', 'function_definition',
-                    'method_definition', 'arrow_function',
-                    'function_expression'
-                ]
-                
-                if node_type in function_types:
-                    func_name = 'anonymous'
-                    params = []
-                    
-                    for child in node.get('children', []):
-                        if child.get('type') in ['identifier', 'property_identifier']:
-                            func_name = child.get('text', 'anonymous')
-                        
-                        elif child.get('type') in ['formal_parameters', 'parameters']:
-                            for param in child.get('children', []):
-                                if param.get('type') in ['identifier', 'required_parameter']:
-                                    param_text = param.get('text', '')
-                                    if param_text and param_text not in [',', '(', ')']:
-                                        params.append(param_text)
-                    
-                    if name_filter is None or name_filter.lower() in func_name.lower():
-                        functions.append({
-                            'name': func_name,
-                            'type': node_type,
-                            'line': node.get('start', {}).get('row', 0) + 1,
-                            'params': params
-                        })
-                
-                for child in node.get('children', []):
-                    traverse(child)
-        
-        traverse(ast_json)
-        return functions
-    
     def get_statistics(self):
         """Get database statistics"""
         
-        print("\\nDATABASE STATISTICS")
+        print("DATABASE STATISTICS")
         print("="*80)
         
         self.cursor.execute("SELECT COUNT(*) FROM projects")
@@ -399,11 +302,12 @@ class FixedASTQuery:
         self.cursor.close()
         self.conn.close()
 
+
 def main():
     import sys
     
     try:
-        query = FixedASTQuery()
+        query = WorkingASTQuery()
     except Exception as e:
         print(f"❌ Connection failed: {e}")
         return
@@ -424,27 +328,20 @@ def main():
             project = sys.argv[3] if len(sys.argv) > 3 else None
             query.search_routes(path, project)
         
-        elif command == 'functions' and len(sys.argv) > 2:
-            func_name = sys.argv[2]
-            project = sys.argv[3] if len(sys.argv) > 3 else None
-            query.search_functions(func_name, project)
-        
         elif command == 'stats':
             query.get_statistics()
         
         else:
             print("Usage:")
-            print("  python fixed_query_ast.py list")
-            print("  python fixed_query_ast.py search <pattern> [project]")
-            print("  python fixed_query_ast.py routes [path_pattern] [project]")
-            print("  python fixed_query_ast.py functions <name> [project]")
-            print("  python fixed_query_ast.py stats")
+            print("  python working_query_ast.py list")
+            print("  python working_query_ast.py search <pattern> [project]")
+            print("  python working_query_ast.py routes [path] [project]")
+            print("  python working_query_ast.py stats")
             print()
             print("Examples:")
-            print("  python fixed_query_ast.py search 'api/Users'")
-            print("  python fixed_query_ast.py routes '/api/Feedbacks'")
-            print("  python fixed_query_ast.py routes")
-            print("  python fixed_query_ast.py functions 'login' juice-shop")
+            print("  python working_query_ast.py search 'api/Users'")
+            print("  python working_query_ast.py routes '/api/Feedbacks'")
+            print("  python working_query_ast.py routes")
     
     else:
         # Interactive mode
@@ -453,28 +350,24 @@ def main():
         print("\\nCOMMANDS:")
         print("  1. Search with line numbers")
         print("  2. Search routes")
-        print("  3. Search functions")
-        print("  4. Statistics")
+        print("  3. Statistics")
         print()
         
-        choice = input("Choose (1-4): ").strip()
+        choice = input("Choose (1-3): ").strip()
         
         if choice == '1':
             pattern = input("Search pattern: ")
             query.search_with_line_numbers(pattern)
         
         elif choice == '2':
-            path = input("Route path pattern (or Enter for all): ").strip() or None
+            path = input("Route path (or Enter for all): ").strip() or None
             query.search_routes(path)
         
         elif choice == '3':
-            func = input("Function name pattern: ")
-            query.search_functions(func)
-        
-        elif choice == '4':
             query.get_statistics()
     
     query.close()
+
 
 if __name__ == "__main__":
     main()
