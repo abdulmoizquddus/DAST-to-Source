@@ -5,7 +5,6 @@ class CallGraphExtractor:
     """
     Extract call graph: which functions call which functions
     """
-    
     def __init__(self):
         self.functions = {}      # function_name -> {file, line, calls}
         self.call_relationships = []  # (caller, callee, file, line)
@@ -182,38 +181,45 @@ class CallGraphExtractor:
         print(f"✅ Call graph saved to {output_file}")
     
     def save_dot(self, output_file='call_graph.dot'):
-        """Save call graph as Graphviz DOT"""
+        """Save call graph as Graphviz DOT format for visualization"""
+        # Initialize DOT format graph with left-to-right layout
         dot = ['digraph CallGraph {']
-        dot.append('  rankdir=LR;')
-        dot.append('  node [shape=box, style=rounded];')
+        dot.append('  rankdir=LR;')  # Left-to-right graph layout
+        dot.append('  node [shape=box, style=rounded];')  # Style nodes as rounded boxes
         dot.append('')
-        
-        # Add function nodes
+
+        # Add function nodes to the graph
         for func_name, info in self.functions.items():
-            # Escape quotes and newlines
+            # Escape quotes in function names to prevent DOT syntax errors
             label = func_name.replace('"', '\\"')
+            # Get just the filename (not full path) for cleaner labels
             filename = os.path.basename(info['file'])
+            # Create node with label showing function name, file, and line number
             dot.append(f'  "{func_name}" [label="{label}\\n{filename}:{info["line"]}"];')
-        
+
         dot.append('')
-        
-        # Add call edges (remove duplicates)
-        edges_seen = set()
+
+        # Add directed edges representing function calls (remove duplicate edges)
+        edges_seen = set()  # Track edges we've already added to avoid duplicates
         for rel in self.call_relationships:
             caller = rel['caller']
             callee = rel['callee']
-            edge = (caller, callee)
-            
+            edge = (caller, callee)  # Create tuple to track unique caller->callee relationships
+
+            # Only add edge if we haven't seen this exact caller->callee pair before
             if edge not in edges_seen:
                 edges_seen.add(edge)
+                # Create arrow from caller to callee (function calls callee)
                 dot.append(f'  "{caller}" -> "{callee}";')
-        
-        dot.append('}')
-        
+
+        dot.append('}')  # Close graph definition
+
+        # Write the DOT format graph to file
         with open(output_file, 'w', encoding='utf-8') as f:
             f.write('\n'.join(dot))
-        
+
         print(f"✅ Call graph (DOT) saved to {output_file}")
+        # Provide helpful command to convert DOT to PNG visualization
         print(f"   Visualize: dot -Tpng {output_file} -o call_graph.png")
     
     def save_csv(self, output_file='call_graph.csv'):
