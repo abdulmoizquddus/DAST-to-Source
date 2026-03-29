@@ -255,7 +255,7 @@ agent = CodeAgent(
 
 
 # CONFIGURATION
-source_code_path = "Test Codebases/juice-shop-master"  # Change to target codebase
+source_code_path = "Test Codebases/dvwa-master"  # Change to target codebase
 project_name = os.path.basename(source_code_path)
 ast_output_file = os.path.join(output_dir, f"ast_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
 

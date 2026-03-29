@@ -1,0 +1,5 @@
+Application,Observations,Tool,#,Severity,Summary,Implication,Recommendation,Fix status,Instance Details,Hosts,References,Metadata,Comment
+agentic_trace,Login Bruteforce,Manual Testing,1,High,Admin login can be Bruteforce. ,Attacker can burteforce the login and get credentails.,Add rate limiting.,Open,,DVWA,CWE-310; CVE-2010-3332,"Authenticated Required=Yes,
+URL=http://localhost/vulnerabilities/brute/",GET /vulnerabilities/brute/?username=admin&password=password&Login=Login HTTP/1.1
+,,,,,,,,,,,,,
+,,,,,,,,,,,,,
