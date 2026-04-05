@@ -114,6 +114,39 @@ def list_dir(path: str) -> list:
 
 
 @tool
+def read_text_file(path: str, start_line: int = 1, num_lines: int = 200) -> str:
+    """
+    Read a slice of a text file to inspect routing-related code.
+
+    Args:
+        path (str): File to read.
+        start_line (int): 1-based line number to begin at.
+        num_lines (int): Maximum number of lines to return.
+
+    Returns:
+        str: Requested file segment (UTF-8, best effort).
+    """
+    if not os.path.isfile(path) or num_lines <= 0:
+        return ""
+
+    safe_start = max(1, start_line)
+    max_lines = min(1000, num_lines)
+    collected = []
+    try:
+        with open(path, "r", encoding="utf-8", errors="ignore") as handle:
+            for idx, line in enumerate(handle, start=1):
+                if idx < safe_start:
+                    continue
+                collected.append(line.rstrip("\n"))
+                if len(collected) >= max_lines:
+                    break
+    except OSError:
+        return ""
+
+    return "\n".join(collected)
+
+
+@tool
 def run_ast_parser(languages: list, directory: str, output_file: str) -> str:
     """
     Run multi_language_ast_parser.py to generate an AST JSON for the given codebase.
@@ -190,15 +223,27 @@ def setup_database() -> str:
 
 
 @tool
-def import_ast_to_database(ast_file: str, project_name: str) -> str:
+def import_ast_to_database(
+    ast_file: str,
+    project_name: str,
+    routing_style: str = "",
+    routing_files: list = None,
+    reason: str = "",
+    evidence: list = None,
+) -> str:
     """
     Import an AST JSON file into the PostgreSQL database.
     Creates the project if it doesn't exist; reuses it if it does (no data loss).
+    If routing metadata is provided, stores it in project_metadata in the same flow.
     Reads DB credentials from Database/.env.
 
     Args:
         ast_file (str): Path to the AST JSON file to import.
         project_name (str): Name to register the project under in the database.
+        routing_style (str): Dominant routing style (optional).
+        routing_files (list): Routing declaration file paths (optional).
+        reason (str): Short routing analysis reason (optional).
+        evidence (list): Routing evidence snippets (optional).
 
     Returns:
         str: Import status and project statistics.
@@ -237,17 +282,62 @@ def import_ast_to_database(ast_file: str, project_name: str) -> str:
         importer.conn.commit()
 
     importer.import_ast_json(ast_file, project_id)
+
+    # Store routing metadata during the same import operation when provided.
+    metadata_status = "metadata skipped"
+    has_metadata = bool(routing_style or routing_files or reason or evidence)
+    if has_metadata:
+        from psycopg2.extras import Json
+
+        safe_files = routing_files if isinstance(routing_files, list) else []
+        safe_evidence = evidence if isinstance(evidence, list) else []
+
+        importer.cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS project_metadata (
+                metadata_id SERIAL PRIMARY KEY,
+                project_id INTEGER UNIQUE REFERENCES projects(project_id) ON DELETE CASCADE,
+                routing_style VARCHAR(64),
+                routing_files JSONB DEFAULT '[]'::jsonb,
+                routing_reason TEXT,
+                routing_evidence JSONB DEFAULT '[]'::jsonb,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
+        importer.cursor.execute(
+            """
+            INSERT INTO project_metadata (project_id, routing_style, routing_files, routing_reason, routing_evidence)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (project_id)
+            DO UPDATE SET
+                routing_style = EXCLUDED.routing_style,
+                routing_files = EXCLUDED.routing_files,
+                routing_reason = EXCLUDED.routing_reason,
+                routing_evidence = EXCLUDED.routing_evidence,
+                updated_at = CURRENT_TIMESTAMP
+            """,
+            (project_id, routing_style, Json(safe_files), reason, Json(safe_evidence)),
+        )
+        importer.conn.commit()
+        metadata_status = f"metadata stored (routing_style={routing_style or 'Unknown'})"
+
     stats = importer.get_project_stats(project_id)
     importer.close()
 
-    return f"Import complete. Project '{project_name}' (ID: {project_id}). Stats: {stats}"
+    return (
+        f"Import complete. Project '{project_name}' (ID: {project_id}). "
+        f"Stats: {stats}. {metadata_status}"
+    )
 
 
 # CREATE AGENT
 model = BedrockModel()
 
 agent = CodeAgent(
-    tools=[list_dir, run_ast_parser, setup_database, import_ast_to_database],
+    tools=[list_dir, read_text_file, run_ast_parser, setup_database, import_ast_to_database],
     model=model,
     additional_authorized_imports=["os", "re", "collections"],
     executor_kwargs={"timeout_seconds": 900},
@@ -260,20 +350,40 @@ project_name = os.path.basename(source_code_path)
 ast_output_file = os.path.join(output_dir, f"ast_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
 
 task = f"""
-You have four tools: list_dir, run_ast_parser, setup_database, import_ast_to_database.
+You have five tools: list_dir, read_text_file, run_ast_parser, setup_database, import_ast_to_database.
 
-Your goal: parse the codebase at '{source_code_path}' into an AST and store it in the database.
+Goals:
+1. Parse the codebase at '{source_code_path}' into an AST and store it in the database.
+2. Analyze the routing declaration style used by the project.
 
-Steps (execute in order):
-1. Use list_dir to scan '{source_code_path}' (top level and a few subdirectories) to find what file extensions exist.
+Steps (execute roughly in order):
+1. Use list_dir to scan '{source_code_path}' (top level and focused subdirectories) to find what file extensions exist.
 2. Map the extensions to language names:
-   .php → php | .py → python | .js/.jsx → javascript | .ts/.tsx → typescript
-   .java → java | .c/.h → c | .cpp/.cc/.hpp → cpp | .rs → rust | .go → go
-   .rb → ruby | .cs → c_sharp | .html/.htm → html | .css → css | .sh → bash
-3. Call run_ast_parser with the detected languages, directory='{source_code_path}', output_file='{ast_output_file}'.
-4. Call setup_database() to ensure the database exists (safe to call even if it already exists).
-5. Call import_ast_to_database(ast_file='{ast_output_file}', project_name='{project_name}').
-6. Return a short summary of what was done.
+    .php → php | .py → python | .js/.jsx → javascript | .ts/.tsx → typescript
+    .java → java | .c/.h → c | .cpp/.cc/.hpp → cpp | .rs → rust | .go → go
+    .rb → ruby | .cs → c_sharp | .html/.htm → html | .css → css | .sh → bash
+3. Analyze the routing style before import:
+    - Only inspect routing-heavy paths (router configs, pages folder, navigation logic). Use list_dir to narrow targets and read_text_file for the relevant snippets; avoid scanning the whole codebase.
+    - Decide which style best describes the project: Declarative, Imperative, Convention-based, or Configuration-based.
+    - Identify the file (or files) where routing is primarily declared; if none are obvious, state that explicitly.
+    - Capture 1–2 short code snippets (≤6 lines each) as evidence and note their file paths.
+4. Call run_ast_parser with the detected languages, directory='{source_code_path}', output_file='{ast_output_file}'.
+5. Call setup_database() to ensure the database exists (safe to call even if it already exists).
+6. Call import_ast_to_database with metadata in the same call:
+   - ast_file='{ast_output_file}'
+   - project_name='{project_name}'
+   - routing_style=<dominant style>
+   - routing_files=<list of routing file paths>
+   - reason=<1-2 line explanation>
+   - evidence=<list of 1-2 objects like {{"path": "...", "snippet": "..."}}>
+7. Summarize parsing/import and confirm metadata was stored during import (not as a later step).
+8. Report the routing results using exactly this structure:
+    Style: <dominant style>
+    Routing Files: <comma-separated list or "Unknown">
+    Evidence:
+    - <path>: <snippet>
+    Reason: <1–2 line explanation referencing the evidence>.
+    Metadata Stored: <status returned by import_ast_to_database>
 """
 
 try:

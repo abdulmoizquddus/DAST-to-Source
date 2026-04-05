@@ -196,6 +196,20 @@ def create_schema(host, port, user, password, database):
             verified BOOLEAN DEFAULT FALSE
         );
     """)
+
+    # Table 7: Project Metadata (framework/routing level analysis)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS project_metadata (
+            metadata_id SERIAL PRIMARY KEY,
+            project_id INTEGER UNIQUE REFERENCES projects(project_id) ON DELETE CASCADE,
+            routing_style VARCHAR(64),
+            routing_files JSONB DEFAULT '[]'::jsonb,
+            routing_reason TEXT,
+            routing_evidence JSONB DEFAULT '[]'::jsonb,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
     
     # Create indexes for fast queries
     print("Creating indexes...")
@@ -217,6 +231,8 @@ def create_schema(host, port, user, password, database):
     
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_vulns_route ON vulnerabilities(route_id);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_vulns_type ON vulnerabilities(vuln_type);")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_project_metadata_project ON project_metadata(project_id);")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_project_metadata_style ON project_metadata(routing_style);")
     
     conn.commit()
     
@@ -228,6 +244,7 @@ def create_schema(host, port, user, password, database):
     print("  4. routes - HTTP routes/endpoints")
     print("  5. function_calls - Call graph relationships")
     print("  6. vulnerabilities - Security findings")
+    print("  7. project_metadata - Routing and project-level metadata")
     
     cursor.close()
     conn.close()
