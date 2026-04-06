@@ -16,13 +16,16 @@ from smolagents.models import ChatMessage, Model
 
 # === CONFIGURATION ===
 BASE_DIR = Path(__file__).resolve().parent
-CSV_FILE = BASE_DIR / "dvwa.csv"
 DB_DIR = BASE_DIR / "Database"
 QUERY_SCRIPT = DB_DIR / "query_ast_database.py"
 
 PROFILE_NAME = "cybersec-sandbox-admin"
 MODEL_ID = "eu.anthropic.claude-opus-4-5-20251101-v1:0"
 REGION = "eu-west-1"
+
+# Runtime configuration (set via CLI args)
+CSV_FILE: Path = None
+PROJECT_NAME: str = None
 
 # === OUTPUT LOGGING ===
 os.environ["FORCE_COLOR"] = "1"
@@ -122,16 +125,17 @@ class BedrockModel(Model):
 @tool
 def read_findings_from_csv() -> list:
     """
-    Read security findings from the default CSV file (dvwa.csv).
+    Read security findings from the configured CSV file.
     Returns a LIST of findings that you can index directly with [0], [1], etc.
 
     Returns:
         list: List of finding dicts. Access first finding with result[0].
     """
-    csv_path = str(CSV_FILE)
-    path = Path(csv_path)
+    if CSV_FILE is None:
+        return {"error": "CSV file not configured. Pass --csv argument."}
+    path = Path(CSV_FILE)
     if not path.exists():
-        return []
+        return {"error": f"CSV file not found: {path}"}
 
     with path.open("r", encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file))
@@ -460,34 +464,41 @@ def identify_handler_file(
     # e.g., /vulnerabilities/brute/ -> vulnerabilities/brute/index.php
     if routing_style.lower() in ["convention-based", "convention", "directory-based"]:
         # Build expected file path from endpoint
-        endpoint_clean = endpoint.strip("/")  # "vulnerabilities/brute"
+        endpoint_clean = endpoint.strip("/")
 
-        # The handler is likely index.php in that directory
-        expected_handler = f"{endpoint_clean}/index.php"
+        # Determine likely index file based on common conventions
+        # Check routing_files for hints about the project's file extensions
+        common_index_files = ["index.php", "index.js", "index.ts", "index.py", "__init__.py", "index.html"]
+        expected_handler = f"{endpoint_clean}/index.php"  # Default
 
-        # Source files are likely in source/ subdirectory with security levels
-        source_files = [
-            f"{endpoint_clean}/source/low.php",
-            f"{endpoint_clean}/source/medium.php",
-            f"{endpoint_clean}/source/high.php",
-            f"{endpoint_clean}/source/impossible.php",
-        ]
+        # Try to infer from routing files what extension is used
+        if routing_files:
+            for rf in routing_files:
+                ext = Path(rf).suffix
+                if ext in [".php", ".js", ".ts", ".py"]:
+                    expected_handler = f"{endpoint_clean}/index{ext}"
+                    break
 
         analysis_notes.append(f"Convention-based routing: endpoint '{endpoint}' maps to '{expected_handler}'")
-        analysis_notes.append(f"Source files (security levels): {source_files}")
+
+        # Build candidate list from top_files that match the endpoint path
+        related_files = []
+        for file_info in top_files:
+            filename = file_info.get("file", "")
+            if endpoint_clean.lower() in filename.lower():
+                related_files.append({"file": filename, "score": file_info.get("total_matches", 0) + 50})
 
         return {
             "most_likely_file": expected_handler,
-            "confidence_score": 95,
-            "source_files": source_files,
-            "all_candidates": [{"file": expected_handler, "score": 95}] +
-                             [{"file": sf, "score": 80} for sf in source_files],
+            "confidence_score": 90,
+            "related_files": [f["file"] for f in related_files[:5]],
+            "all_candidates": [{"file": expected_handler, "score": 90}] + related_files[:5],
             "routing_style": routing_style,
             "routing_files": routing_files,
             "analysis_notes": analysis_notes,
             "endpoint_analyzed": endpoint,
             "method_analyzed": method,
-            "reasoning": f"Convention-based routing: URL path '{endpoint}' directly maps to file path '{expected_handler}'. Actual vulnerability code is in source/*.php files.",
+            "reasoning": f"Convention-based routing: URL path '{endpoint}' directly maps to file path '{expected_handler}'.",
         }
 
     # For other routing styles, use the scoring approach
@@ -540,8 +551,44 @@ def identify_handler_file(
 # =============================================================================
 # MAIN
 # =============================================================================
+def parse_args():
+    """Parse command line arguments."""
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Security Code Tracer - Trace DAST findings to source code",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  python agent_tracer.py --csv findings.csv --project myapp
+  python agent_tracer.py -c ./reports/scan.csv -p webapp-v2
+        """,
+    )
+    parser.add_argument(
+        "--csv", "-c",
+        required=True,
+        help="Path to CSV file containing DAST findings",
+    )
+    parser.add_argument(
+        "--project", "-p",
+        required=True,
+        help="Project name (must match a project in the AST database)",
+    )
+    return parser.parse_args()
+
+
 def main():
-    project_name = sys.argv[1] if len(sys.argv) > 1 else "dvwa-master"
+    global CSV_FILE, PROJECT_NAME
+
+    args = parse_args()
+
+    # Set global configuration
+    CSV_FILE = Path(args.csv).resolve()
+    PROJECT_NAME = args.project
+
+    if not CSV_FILE.exists():
+        print(f"Error: CSV file not found: {CSV_FILE}")
+        sys.exit(1)
 
     model = BedrockModel()
     agent = CodeAgent(
@@ -568,8 +615,8 @@ Write ONE code block that does:
 2. finding = findings[0]
 3. dast_request = extract_dast_request(finding=finding)
 4. tokens = tokenize_endpoint(endpoint=dast_request['endpoint'])
-5. ast_result = search_ast_with_tokens(tokens=tokens, project_name='{project_name}')
-6. metadata = get_project_metadata(project_name='{project_name}')
+5. ast_result = search_ast_with_tokens(tokens=tokens, project_name='{PROJECT_NAME}')
+6. metadata = get_project_metadata(project_name='{PROJECT_NAME}')
 7. handler_result = identify_handler_file(dast_request=dast_request, top_files=ast_result['top_files'], routing_metadata=metadata)
 
 Then print the final summary using the ACTUAL data from your variables:
@@ -583,7 +630,7 @@ print(f"Endpoint: {{dast_request['endpoint']}}")
 print(f"Method: {{dast_request['method']}}")
 print(f"Routing Style: {{metadata['routing_style']}}")
 print(f"Handler File: {{handler_result['most_likely_file']}}")
-print(f"Source Files: {{handler_result.get('source_files', 'N/A')}}")
+print(f"Related Files: {{handler_result.get('related_files', handler_result.get('source_files', 'N/A'))}}")
 print(f"Confidence: {{handler_result['confidence_score']}}")
 print(f"Reasoning: {{handler_result['reasoning']}}")
 print("========================")
@@ -593,7 +640,7 @@ final_answer with the trace result.
 
     try:
         print(f"--- Agent Tracer Started: {datetime.now()} ---")
-        print(f"Project: {project_name}")
+        print(f"Project: {PROJECT_NAME}")
         print(f"CSV: {CSV_FILE}")
         print("=" * 80)
         result = agent.run(task)
