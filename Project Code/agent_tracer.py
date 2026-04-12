@@ -26,6 +26,7 @@ REGION = "eu-west-1"
 # Runtime configuration (set via CLI args)
 CSV_FILE: Path = None
 PROJECT_NAME: str = None
+CODEBASE_PATH: Path = None
 
 # === OUTPUT LOGGING ===
 os.environ["FORCE_COLOR"] = "1"
@@ -426,7 +427,142 @@ def get_project_metadata(project_name: str) -> dict:
 
 
 # =============================================================================
-# STEP 6: Correlate routing + DAST request to find handler file
+# STEP 6: Read source files from the codebase
+# =============================================================================
+@tool
+def read_source_file(file_path: str, max_lines: int = 500) -> dict:
+    """
+    Read a source file from the project codebase.
+    Use this to read routing files and understand how routes map to handlers.
+
+    Args:
+        file_path (str): Relative path to the file within the codebase (e.g., 'routes/web.php').
+        max_lines (int): Maximum number of lines to read (default 500).
+
+    Returns:
+        dict: Contains file content, line count, and status.
+    """
+    if CODEBASE_PATH is None:
+        return {"error": "Codebase path not configured. Pass --codebase argument."}
+
+    # Handle both relative and absolute paths
+    if Path(file_path).is_absolute():
+        full_path = Path(file_path)
+    else:
+        full_path = CODEBASE_PATH / file_path
+
+    if not full_path.exists():
+        # Try to find the file by searching common patterns
+        possible_paths = [
+            CODEBASE_PATH / file_path,
+            CODEBASE_PATH / file_path.lstrip("/"),
+            CODEBASE_PATH / file_path.lstrip("./"),
+        ]
+        for p in possible_paths:
+            if p.exists():
+                full_path = p
+                break
+        else:
+            return {"error": f"File not found: {file_path}", "searched_paths": [str(p) for p in possible_paths]}
+
+    if not full_path.is_file():
+        return {"error": f"Not a file: {file_path}"}
+
+    # Security check: ensure file is within codebase
+    try:
+        full_path.resolve().relative_to(CODEBASE_PATH.resolve())
+    except ValueError:
+        return {"error": "Access denied: file is outside codebase directory"}
+
+    try:
+        with full_path.open("r", encoding="utf-8", errors="ignore") as f:
+            lines = []
+            for i, line in enumerate(f, 1):
+                if i > max_lines:
+                    break
+                lines.append(line.rstrip("\n"))
+
+        return {
+            "file_path": str(full_path.relative_to(CODEBASE_PATH)),
+            "content": "\n".join(lines),
+            "lines_read": len(lines),
+            "truncated": len(lines) >= max_lines,
+        }
+    except Exception as e:
+        return {"error": f"Failed to read file: {e}"}
+
+
+# =============================================================================
+# STEP 7: Search for function/class definition in AST database
+# =============================================================================
+@tool
+def find_definition(name: str, project_name: str, node_type: str = "") -> dict:
+    """
+    Search the AST database for a function, class, or method definition.
+    Use this to find where a handler function/class is defined.
+
+    Args:
+        name (str): Name of the function, class, or method to find.
+        project_name (str): Project name to search in.
+        node_type (str): Optional filter by node type (e.g., 'function', 'class', 'method').
+
+    Returns:
+        dict: Contains file path, line number, and context for the definition.
+    """
+    if not QUERY_SCRIPT.exists():
+        return {"error": f"Query script not found: {QUERY_SCRIPT}"}
+
+    # Search for the name in AST
+    cmd = [sys.executable, "-X", "utf8", str(QUERY_SCRIPT), "search", name]
+    if project_name:
+        cmd.append(project_name)
+
+    result = subprocess.run(
+        cmd,
+        cwd=str(DB_DIR),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+
+    output = (result.stdout + "\n" + result.stderr).strip()
+
+    # Parse results
+    definitions = []
+    for line in output.splitlines():
+        # Match table rows: | project | file | line | node_type | preview |
+        match = re.match(
+            r"^\|\s*([^|]+)\|\s*([^|]+)\|\s*(\d+)\s*\|\s*([^|]+)\|\s*([^|]*)\|",
+            line
+        )
+        if match:
+            proj, file, line_num, ntype, preview = [m.strip() for m in match.groups()]
+            if file.lower() == "file":  # Skip header
+                continue
+
+            # Filter by node_type if specified
+            if node_type and node_type.lower() not in ntype.lower():
+                continue
+
+            definitions.append({
+                "file": file,
+                "line": int(line_num),
+                "node_type": ntype,
+                "preview": preview,
+            })
+
+    if not definitions:
+        return {"error": f"No definition found for '{name}'", "raw_output": output[:500]}
+
+    return {
+        "name": name,
+        "definitions": definitions[:10],  # Top 10 matches
+        "total_found": len(definitions),
+    }
+
+
+# =============================================================================
+# STEP 8: Correlate routing + DAST request to find handler file (fallback)
 # =============================================================================
 @tool
 def identify_handler_file(
@@ -466,18 +602,38 @@ def identify_handler_file(
         # Build expected file path from endpoint
         endpoint_clean = endpoint.strip("/")
 
-        # Determine likely index file based on common conventions
-        # Check routing_files for hints about the project's file extensions
-        common_index_files = ["index.php", "index.js", "index.ts", "index.py", "__init__.py", "index.html"]
-        expected_handler = f"{endpoint_clean}/index.php"  # Default
+        # Infer file extension from project context
+        inferred_ext = None
 
-        # Try to infer from routing files what extension is used
+        # 1. Try to infer from routing files
         if routing_files:
             for rf in routing_files:
                 ext = Path(rf).suffix
-                if ext in [".php", ".js", ".ts", ".py"]:
-                    expected_handler = f"{endpoint_clean}/index{ext}"
+                if ext in [".php", ".js", ".ts", ".py", ".rb", ".go"]:
+                    inferred_ext = ext
                     break
+
+        # 2. Fallback: infer from top_files extensions
+        if not inferred_ext and top_files:
+            ext_counts = {}
+            for file_info in top_files:
+                filename = file_info.get("file", "")
+                ext = Path(filename).suffix
+                if ext:
+                    ext_counts[ext] = ext_counts.get(ext, 0) + 1
+            if ext_counts:
+                inferred_ext = max(ext_counts, key=ext_counts.get)
+
+        # Build expected handler path
+        if inferred_ext:
+            if inferred_ext == ".py":
+                # Python uses __init__.py for package directories
+                expected_handler = f"{endpoint_clean}/__init__.py"
+            else:
+                expected_handler = f"{endpoint_clean}/index{inferred_ext}"
+        else:
+            # No extension inferred - return path without assuming extension
+            expected_handler = endpoint_clean
 
         analysis_notes.append(f"Convention-based routing: endpoint '{endpoint}' maps to '{expected_handler}'")
 
@@ -560,8 +716,8 @@ def parse_args():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python agent_tracer.py --csv findings.csv --project myapp
-  python agent_tracer.py -c ./reports/scan.csv -p webapp-v2
+  python agent_tracer.py --csv findings.csv --project myapp --codebase ./src
+  python agent_tracer.py -c ./reports/scan.csv -p webapp-v2 -b /path/to/code
         """,
     )
     parser.add_argument(
@@ -574,20 +730,30 @@ Examples:
         required=True,
         help="Project name (must match a project in the AST database)",
     )
+    parser.add_argument(
+        "--codebase", "-b",
+        required=True,
+        help="Path to the project codebase directory",
+    )
     return parser.parse_args()
 
 
 def main():
-    global CSV_FILE, PROJECT_NAME
+    global CSV_FILE, PROJECT_NAME, CODEBASE_PATH
 
     args = parse_args()
 
     # Set global configuration
     CSV_FILE = Path(args.csv).resolve()
     PROJECT_NAME = args.project
+    CODEBASE_PATH = Path(args.codebase).resolve()
 
     if not CSV_FILE.exists():
         print(f"Error: CSV file not found: {CSV_FILE}")
+        sys.exit(1)
+
+    if not CODEBASE_PATH.exists():
+        print(f"Error: Codebase path not found: {CODEBASE_PATH}")
         sys.exit(1)
 
     model = BedrockModel()
@@ -598,6 +764,8 @@ def main():
             tokenize_endpoint,
             search_ast_with_tokens,
             get_project_metadata,
+            read_source_file,
+            find_definition,
             identify_handler_file,
         ],
         model=model,
@@ -606,42 +774,77 @@ def main():
     )
 
     task = f"""
-You are a security code tracer agent. Trace DAST findings to source code.
+You are a security code tracer agent. Your goal is to trace DAST findings to the exact source code that handles the vulnerable endpoint.
 
-IMPORTANT: Execute ALL steps in a SINGLE code block. Do not split into multiple steps.
+Available tools:
+- read_findings_from_csv(): Get security findings from CSV
+- extract_dast_request(finding): Extract HTTP request details from a finding
+- tokenize_endpoint(endpoint): Break endpoint into searchable tokens
+- search_ast_with_tokens(tokens, project_name): Search AST database for matching code
+- get_project_metadata(project_name): Get routing style and routing files
+- read_source_file(file_path): Read actual source code from the codebase (returns dict with 'content', 'file_path', 'lines_read' or 'error')
+- find_definition(name, project_name): Find where a function/class is defined in AST database
+- identify_handler_file(...): Fallback heuristic matching (use only if other methods fail)
 
-Write ONE code block that does:
-1. findings = read_findings_from_csv()
-2. finding = findings[0]
-3. dast_request = extract_dast_request(finding=finding)
-4. tokens = tokenize_endpoint(endpoint=dast_request['endpoint'])
-5. ast_result = search_ast_with_tokens(tokens=tokens, project_name='{PROJECT_NAME}')
-6. metadata = get_project_metadata(project_name='{PROJECT_NAME}')
-7. handler_result = identify_handler_file(dast_request=dast_request, top_files=ast_result['top_files'], routing_metadata=metadata)
+PROJECT: '{PROJECT_NAME}'
 
-Then print the final summary using the ACTUAL data from your variables:
+TASK: Trace the first DAST finding to its handler file.
 
-print("===== TRACE RESULT =====")
-print(f"Vulnerability: {{finding['observation']}} ({{finding['severity']}})")
-print(f"Summary: {{finding['summary']}}")
-print(f"Implication: {{finding['implication']}}")
-print(f"Recommendation: {{finding['recommendation']}}")
-print(f"Endpoint: {{dast_request['endpoint']}}")
-print(f"Method: {{dast_request['method']}}")
-print(f"Routing Style: {{metadata['routing_style']}}")
-print(f"Handler File: {{handler_result['most_likely_file']}}")
-print(f"Related Files: {{handler_result.get('related_files', handler_result.get('source_files', 'N/A'))}}")
-print(f"Confidence: {{handler_result['confidence_score']}}")
-print(f"Reasoning: {{handler_result['reasoning']}}")
-print("========================")
+CRITICAL RULES:
+1. You MUST use the ACTUAL data from the CSV finding - never hardcode values
+2. All vulnerability names, endpoints, and file paths must come from variables
+3. Do NOT assume file extensions or directory structures - derive them from metadata
 
-final_answer with the trace result.
+DATA STRUCTURES:
+
+Finding dict keys: 'index', 'application', 'observation' (vulnerability name), 'severity', 'summary', 'implication', 'recommendation', 'metadata', 'comment', 'instance_details'
+
+DAST request dict keys: 'method', 'path', 'endpoint', 'host', 'referer', 'query_params', 'raw_request'
+
+Project metadata dict keys: 'project_name', 'routing_style', 'routing_files', 'routing_reason', 'routing_evidence'
+
+STEP 1: Get the finding and extract request details
+- Call read_findings_from_csv() and get findings[0]
+- Call extract_dast_request(finding) to get endpoint and method
+- Use finding['observation'] for vulnerability name (NOT 'name')
+- Use finding['severity'] for severity
+
+STEP 2: Get project metadata
+- Call get_project_metadata(project_name='{PROJECT_NAME}')
+- This gives you routing_style and routing_files
+
+STEP 3: Identify the handler based on routing_style
+
+For CONVENTION-BASED or DIRECTORY-BASED routing:
+- The URL path maps to file system path
+- Derive handler path from the endpoint variable
+- Try common index files based on project type (check routing_files for hints about language)
+
+For DECLARATIVE, IMPERATIVE, or CONFIG-BASED routing:
+- Read the routing files using read_source_file()
+- Analyze the routing definitions to find which handler/controller handles the endpoint
+- Use find_definition() to locate where the handler is defined
+
+For UNKNOWN routing:
+- Use search_ast_with_tokens() with tokens from the endpoint
+- Use identify_handler_file() as fallback
+
+STEP 4: Verify the handler file
+- Use read_source_file() to confirm the file exists
+- The function returns a dict - check for 'error' key to detect failures
+
+STEP 5: Output the trace result
+- Print all findings using the ACTUAL variable values
+- Call final_answer() with a dict containing all trace information
+
+Remember: Every value in your output must come from the variables you retrieved, not hardcoded strings.
 """
 
     try:
         print(f"--- Agent Tracer Started: {datetime.now()} ---")
         print(f"Project: {PROJECT_NAME}")
         print(f"CSV: {CSV_FILE}")
+        print(f"Codebase: {CODEBASE_PATH}")
         print("=" * 80)
         result = agent.run(task)
         print("\n" + "=" * 80)
