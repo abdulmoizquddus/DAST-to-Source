@@ -705,6 +705,524 @@ def identify_handler_file(
 
 
 # =============================================================================
+# STEP 9: Generic Route Matcher - Find handler from routing file
+# =============================================================================
+@tool
+def find_route_handler(
+    routing_file_content: str,
+    target_endpoint: str,
+    target_method: str,
+) -> dict:
+    """
+    Find which handler processes a specific endpoint by analyzing routing file content.
+    Works with Express, Flask, Django, Laravel, Spring, FastAPI, and other frameworks.
+
+    Args:
+        routing_file_content (str): Content of the routing file.
+        target_endpoint (str): The endpoint to find (e.g., '/rest/products/6/reviews').
+        target_method (str): HTTP method (GET, POST, PUT, DELETE, PATCH).
+
+    Returns:
+        dict: Matched route with handler info, or error if not found.
+    """
+    method_lower = target_method.lower()
+    method_upper = target_method.upper()
+
+    # Normalize endpoint - remove trailing slash, numeric IDs become wildcards for matching
+    endpoint_normalized = re.sub(r"/\d+", "/[^/]+", target_endpoint.rstrip("/"))
+    endpoint_pattern = f"^{re.escape(endpoint_normalized).replace(re.escape('[^/]+'), '[^/]+')}/?$"
+
+    # Common route definition patterns across frameworks
+    route_patterns = [
+        # Express/Koa: app.put('/path', handler) - ONLY match the target method
+        rf"(?:app|router)\.({method_lower})\s*\(\s*['\"`]([^'\"`]+)['\"`]\s*,\s*([^)]+)\)",
+        # Flask/FastAPI: @app.route('/path', methods=['GET']) or @app.get('/path')
+        rf"@(?:app|router)\.(?:route\s*\(\s*['\"`]([^'\"`]+)['\"`][^)]*methods\s*=\s*\[[^\]]*['\"`]{method_upper}['\"`]|{method_lower}\s*\(\s*['\"`]([^'\"`]+)['\"`])",
+        # Django: path('route/', view_func) or re_path(r'^route/$', view_func)
+        rf"(?:path|re_path)\s*\(\s*['\"`r]*([^'\"`]+)['\"`]\s*,\s*([^,\)]+)",
+        # Laravel: Route::get('/path', [Controller::class, 'method'])
+        rf"Route::{method_lower}\s*\(\s*['\"`]([^'\"`]+)['\"`]\s*,\s*([^\)]+)\)",
+        # Spring: @GetMapping("/path") or @RequestMapping(value="/path", method=GET)
+        rf"@(?:{method_upper.capitalize()}Mapping|RequestMapping)\s*\(\s*(?:value\s*=\s*)?['\"`]([^'\"`]+)['\"`]",
+        # Generic pattern: method and path in quotes
+        rf"['\"`]({method_lower}|{method_upper})['\"`]\s*[,:]\s*['\"`]([^'\"`]+)['\"`]",
+    ]
+
+    matches = []
+    lines = routing_file_content.split("\n")
+
+    for line_num, line in enumerate(lines, 1):
+        for pattern in route_patterns:
+            for match in re.finditer(pattern, line, re.IGNORECASE):
+                groups = [g for g in match.groups() if g]
+
+                # Find the path in matched groups
+                for group in groups:
+                    # Skip if this is just the method name
+                    if group.lower() in ["get", "post", "put", "delete", "patch", "use"]:
+                        continue
+
+                    # Convert route params to regex: :id, {id}, <id>, <int:id> -> [^/]+
+                    normalized = re.sub(r"[:{<][\w:]+[}>]?", "[^/]+", group)
+                    normalized = normalized.rstrip("/")
+
+                    # Check if this route matches our target endpoint
+                    route_regex = f"^{re.escape(normalized).replace(re.escape('[^/]+'), '[^/]+')}/?$"
+                    if re.match(route_regex, target_endpoint.rstrip("/"), re.IGNORECASE):
+                        matches.append({
+                            "line_number": line_num,
+                            "route_pattern": group,
+                            "full_line": line.strip(),
+                            "matched_text": match.group(0),
+                        })
+
+    if not matches:
+        return {
+            "error": f"No route found for {target_method} {target_endpoint}",
+            "suggestion": "Try searching the routing file manually for keywords from the endpoint",
+        }
+
+    # Return best match (most specific/longest pattern)
+    best = max(matches, key=lambda x: len(x["route_pattern"]))
+
+    # Try to extract handler name from the line
+    handler_patterns = [
+        r"[,\s](\w+)\s*\(\s*\)\s*\)?$",  # handler() at end
+        r"[,\s](\w+)\s*\)?$",  # handler at end
+        r"['\"`](\w+)['\"`]\s*\]",  # ['method'] in array
+        r"::\s*(\w+)",  # Class::method
+        r"(\w+)\.as_view",  # ViewClass.as_view
+    ]
+
+    for hp in handler_patterns:
+        hm = re.search(hp, best["full_line"])
+        if hm:
+            best["handler_name"] = hm.group(1)
+            break
+    else:
+        best["handler_name"] = "unknown"
+
+    return best
+
+
+# =============================================================================
+# STEP 10: Locate Handler File - Trace import to find handler definition
+# =============================================================================
+@tool
+def locate_handler_file(
+    routing_file_content: str,
+    handler_name: str,
+    project_name: str = "",
+) -> dict:
+    """
+    Find the file where a handler function/class is defined by analyzing imports.
+    Works across languages by detecting import/require/include patterns.
+
+    Args:
+        routing_file_content (str): Content of the routing file with imports.
+        handler_name (str): Name of the handler function/class to find.
+        project_name (str): Optional project name for AST database search fallback.
+
+    Returns:
+        dict: Handler file path and import details.
+    """
+    # Common import patterns across languages
+    import_patterns = [
+        # JS/TS: import { handler } from './path' or import handler from './path'
+        rf"import\s*(?:\{{\s*[^}}]*\b{handler_name}\b[^}}]*\}}|{handler_name})\s*from\s*['\"]([^'\"]+)['\"]",
+        # JS/TS: const { handler } = require('./path')
+        rf"(?:const|let|var)\s*\{{\s*[^}}]*\b{handler_name}\b[^}}]*\}}\s*=\s*require\s*\(\s*['\"]([^'\"]+)['\"]",
+        # Python: from path import handler
+        rf"from\s+([^\s]+)\s+import\s+(?:[^#\n]*\b{handler_name}\b)",
+        # Python: import path (then handler is path.handler)
+        rf"import\s+([^\s]+)\s+as\s+{handler_name}",
+        # PHP: use Path\To\Handler
+        rf"use\s+([^\s;]+\\{handler_name})",
+        # PHP: require/include
+        rf"(?:require|include)(?:_once)?\s*\(?\s*['\"]([^'\"]+)['\"]",
+        # Ruby: require_relative 'path'
+        rf"require(?:_relative)?\s+['\"]([^'\"]+)['\"]",
+        # Go: import "path/to/package"
+        rf'import\s+[\'"]([^"\']+/{handler_name.lower()})[\'"]',
+    ]
+
+    for pattern in import_patterns:
+        match = re.search(pattern, routing_file_content, re.IGNORECASE | re.MULTILINE)
+        if match:
+            import_path = match.group(1)
+            # Normalize the import path to a file path
+            probable_file = import_path.lstrip("./")
+            # Add common extensions if missing
+            if not any(probable_file.endswith(ext) for ext in [".ts", ".js", ".py", ".php", ".rb", ".go", ".java"]):
+                probable_file = probable_file  # Keep as-is, caller should try extensions
+            return {
+                "handler_name": handler_name,
+                "import_path": import_path,
+                "import_statement": match.group(0),
+                "probable_file": probable_file,
+            }
+
+    # Fallback: search AST database if available
+    if project_name and QUERY_SCRIPT.exists():
+        cmd = [sys.executable, "-X", "utf8", str(QUERY_SCRIPT), "search", handler_name]
+        cmd.append(project_name)
+        result = subprocess.run(
+            cmd, cwd=str(DB_DIR), capture_output=True, text=True, encoding="utf-8"
+        )
+        output = (result.stdout + "\n" + result.stderr).strip()
+
+        # Parse AST results
+        for line in output.splitlines():
+            match = re.match(
+                r"^\|\s*([^|]+)\|\s*([^|]+)\|\s*(\d+)\s*\|\s*([^|]+)\|", line
+            )
+            if match:
+                proj, file, line_num, ntype = [m.strip() for m in match.groups()]
+                if file.lower() != "file":
+                    return {
+                        "handler_name": handler_name,
+                        "import_path": "found via AST database",
+                        "probable_file": file,
+                        "line": int(line_num),
+                        "source": "ast_database",
+                    }
+
+    return {
+        "error": f"Could not locate import for handler '{handler_name}'",
+        "handler_name": handler_name,
+        "suggestion": "Search codebase for function/class definition manually using find_definition()",
+    }
+
+
+# =============================================================================
+# STEP 11: Verify Handler Relevance - Confirm handler matches endpoint
+# =============================================================================
+@tool
+def verify_handler_relevance(
+    file_content: str,
+    endpoint: str,
+    vulnerability_type: str = "",
+) -> dict:
+    """
+    Verify that a handler file contains code relevant to the endpoint and vulnerability.
+    Use this to confirm you have found the correct handler before outputting results.
+
+    Args:
+        file_content (str): Content of the suspected handler file.
+        endpoint (str): The endpoint path (used to extract keywords).
+        vulnerability_type (str): Type of vulnerability (e.g., 'XSS', 'SQL Injection').
+
+    Returns:
+        dict: Verification result with relevance score and evidence.
+    """
+    # Extract keywords from endpoint (skip common words and numbers)
+    endpoint_keywords = [
+        seg.lower()
+        for seg in re.split(r"[/_\-]+", endpoint)
+        if seg and not seg.isdigit() and len(seg) > 2 and seg.lower() not in ["api", "rest", "v1", "v2"]
+    ]
+
+    content_lower = file_content.lower()
+
+    # Check for endpoint keywords
+    found_keywords = [kw for kw in endpoint_keywords if kw in content_lower]
+
+    # Check for vulnerability-related patterns
+    vuln_patterns = {
+        "xss": [
+            r"innerhtml",
+            r"\.html\s*\(",
+            r"document\.write",
+            r"v-html",
+            r"dangerouslysetinnerhtml",
+            r"sanitize",
+            r"escape",
+            r"\.send\s*\(",
+            r"\.json\s*\(",
+            r"res\.\w+\s*\(",
+        ],
+        "sql": [
+            r"query\s*\(",
+            r"execute\s*\(",
+            r"SELECT\s+",
+            r"INSERT\s+",
+            r"UPDATE\s+",
+            r"DELETE\s+",
+            r"\$\{.*\}",
+            r"rawQuery",
+        ],
+        "injection": [
+            r"exec\s*\(",
+            r"eval\s*\(",
+            r"system\s*\(",
+            r"subprocess",
+            r"shell_exec",
+            r"child_process",
+        ],
+        "auth": [
+            r"password",
+            r"token",
+            r"session",
+            r"login",
+            r"authenticate",
+            r"credential",
+        ],
+        "stored": [
+            r"save\s*\(",
+            r"create\s*\(",
+            r"insert",
+            r"update",
+            r"\.put\s*\(",
+            r"\.post\s*\(",
+            r"database",
+            r"mongodb",
+            r"mongoose",
+        ],
+    }
+
+    found_vuln_patterns = []
+    if vulnerability_type:
+        vuln_lower = vulnerability_type.lower()
+        for key, patterns in vuln_patterns.items():
+            if key in vuln_lower or vuln_lower in key:
+                for pattern in patterns:
+                    if re.search(pattern, file_content, re.IGNORECASE):
+                        found_vuln_patterns.append(pattern)
+        # Also check for "stored" if vulnerability mentions it
+        if "stored" in vuln_lower:
+            for pattern in vuln_patterns["stored"]:
+                if re.search(pattern, file_content, re.IGNORECASE):
+                    if pattern not in found_vuln_patterns:
+                        found_vuln_patterns.append(pattern)
+
+    # Calculate relevance score
+    keyword_score = len(found_keywords) / max(len(endpoint_keywords), 1)
+    vuln_score = min(len(found_vuln_patterns) * 0.15, 0.5)
+    relevance_score = (keyword_score * 0.5) + vuln_score
+
+    return {
+        "is_relevant": relevance_score > 0.2 or len(found_keywords) > 0,
+        "relevance_score": round(relevance_score, 2),
+        "endpoint_keywords_found": found_keywords,
+        "endpoint_keywords_missing": [kw for kw in endpoint_keywords if kw not in found_keywords],
+        "vulnerability_patterns_found": found_vuln_patterns,
+        "recommendation": (
+            "Handler appears relevant - proceed with analysis"
+            if relevance_score > 0.2 or len(found_keywords) > 0
+            else "WARNING: This may not be the correct handler file - verify manually"
+        ),
+    }
+
+
+# =============================================================================
+# STEP 12: Combined Trace - Find route AND locate handler file in one call
+# =============================================================================
+@tool
+def trace_endpoint_to_handler(
+    routing_file_content: str,
+    target_endpoint: str,
+    target_method: str,
+    project_name: str = "",
+) -> dict:
+    """
+    RECOMMENDED: Trace an endpoint to its handler file in ONE call.
+    This combines find_route_handler + locate_handler_file automatically.
+    Use this instead of calling them separately to avoid errors.
+
+    Args:
+        routing_file_content (str): Content of the routing file (e.g., server.ts).
+        target_endpoint (str): The endpoint to trace (e.g., '/rest/products/6/reviews').
+        target_method (str): HTTP method (GET, POST, PUT, DELETE, PATCH).
+        project_name (str): Project name for AST database fallback.
+
+    Returns:
+        dict: Complete trace with route_pattern, handler_name, and handler_file.
+    """
+    method_lower = target_method.lower()
+    method_upper = target_method.upper()
+
+    # === STEP 1: Find the route ===
+    route_patterns = [
+        # Express/Koa: app.put('/path', handler) - ONLY match the target method
+        rf"(?:app|router)\.({method_lower})\s*\(\s*['\"`]([^'\"`]+)['\"`]\s*,\s*([^)]+)\)",
+        # Flask/FastAPI
+        rf"@(?:app|router)\.(?:route\s*\(\s*['\"`]([^'\"`]+)['\"`][^)]*methods\s*=\s*\[[^\]]*['\"`]{method_upper}['\"`]|{method_lower}\s*\(\s*['\"`]([^'\"`]+)['\"`])",
+        # Django
+        rf"(?:path|re_path)\s*\(\s*['\"`r]*([^'\"`]+)['\"`]\s*,\s*([^,\)]+)",
+        # Laravel
+        rf"Route::{method_lower}\s*\(\s*['\"`]([^'\"`]+)['\"`]\s*,\s*([^\)]+)\)",
+        # Spring
+        rf"@(?:{method_upper.capitalize()}Mapping|RequestMapping)\s*\(\s*(?:value\s*=\s*)?['\"`]([^'\"`]+)['\"`]",
+    ]
+
+    matches = []
+    lines = routing_file_content.split("\n")
+
+    for line_num, line in enumerate(lines, 1):
+        for pattern in route_patterns:
+            for match in re.finditer(pattern, line, re.IGNORECASE):
+                groups = [g for g in match.groups() if g]
+                for group in groups:
+                    if group.lower() in ["get", "post", "put", "delete", "patch", "use"]:
+                        continue
+                    # Convert route params to regex
+                    normalized = re.sub(r"[:{<][\w:]+[}>]?", "[^/]+", group)
+                    normalized = normalized.rstrip("/")
+                    route_regex = f"^{re.escape(normalized).replace(re.escape('[^/]+'), '[^/]+')}/?$"
+                    endpoint_clean = re.sub(r"/\d+", "/[^/]+", target_endpoint.rstrip("/"))
+                    if re.match(route_regex, target_endpoint.rstrip("/"), re.IGNORECASE):
+                        matches.append({
+                            "line_number": line_num,
+                            "route_pattern": group,
+                            "full_line": line.strip(),
+                        })
+
+    if not matches:
+        return {
+            "error": f"No route found for {target_method} {target_endpoint}",
+            "suggestion": "Check if the routing file contains this endpoint",
+        }
+
+    # Best match by longest pattern
+    best = max(matches, key=lambda x: len(x["route_pattern"]))
+
+    # Extract handler name
+    handler_name = "unknown"
+    handler_patterns = [
+        r"[,\s](\w+)\s*\(\s*\)\s*\)?$",
+        r"[,\s](\w+)\s*\)?$",
+        r"['\"`](\w+)['\"`]\s*\]",
+        r"::\s*(\w+)",
+        r"(\w+)\.as_view",
+    ]
+    for hp in handler_patterns:
+        hm = re.search(hp, best["full_line"])
+        if hm:
+            handler_name = hm.group(1)
+            break
+
+    # === STEP 2: Locate the handler file ===
+    import_patterns = [
+        # JS/TS: import { handler } from './path'
+        rf"import\s*(?:\{{\s*[^}}]*\b{handler_name}\b[^}}]*\}}|{handler_name})\s*from\s*['\"]([^'\"]+)['\"]",
+        # JS/TS: const { handler } = require('./path')
+        rf"(?:const|let|var)\s*\{{\s*[^}}]*\b{handler_name}\b[^}}]*\}}\s*=\s*require\s*\(\s*['\"]([^'\"]+)['\"]",
+        # Python: from path import handler
+        rf"from\s+([^\s]+)\s+import\s+(?:[^#\n]*\b{handler_name}\b)",
+        # PHP: use Path\To\Handler
+        rf"use\s+([^\s;]+\\{handler_name})",
+    ]
+
+    handler_file = None
+    import_statement = None
+    for pattern in import_patterns:
+        match = re.search(pattern, routing_file_content, re.IGNORECASE | re.MULTILINE)
+        if match:
+            import_path = match.group(1)
+            handler_file = import_path.lstrip("./")
+            import_statement = match.group(0)
+            break
+
+    # Fallback: AST database search
+    if not handler_file and project_name and QUERY_SCRIPT.exists():
+        cmd = [sys.executable, "-X", "utf8", str(QUERY_SCRIPT), "search", handler_name, project_name]
+        result = subprocess.run(cmd, cwd=str(DB_DIR), capture_output=True, text=True, encoding="utf-8")
+        output = (result.stdout + "\n" + result.stderr).strip()
+        for line in output.splitlines():
+            m = re.match(r"^\|\s*([^|]+)\|\s*([^|]+)\|\s*(\d+)\s*\|", line)
+            if m:
+                file = m.group(2).strip()
+                if file.lower() != "file":
+                    handler_file = file
+                    break
+
+    if not handler_file:
+        return {
+            "error": f"Found route but could not locate handler file for '{handler_name}'",
+            "route_pattern": best["route_pattern"],
+            "handler_name": handler_name,
+            "line_number": best["line_number"],
+            "full_line": best["full_line"],
+            "suggestion": f"Try reading routes/{handler_name}.ts or routes/{handler_name}.js",
+        }
+
+    # === STEP 3: Read the handler file ===
+    handler_content = None
+    handler_path_used = None
+
+    # Try multiple path variations
+    path_variations = [
+        handler_file,
+        f"{handler_file}.ts",
+        f"{handler_file}.js",
+        f"routes/{handler_name}.ts",
+        f"routes/{handler_name}.js",
+    ]
+
+    for path_variant in path_variations:
+        full_path = CODEBASE_PATH / path_variant
+        if full_path.exists():
+            try:
+                handler_content = full_path.read_text(encoding="utf-8")
+                handler_path_used = path_variant
+                break
+            except Exception:
+                continue
+
+    if not handler_content:
+        return {
+            "route_pattern": best["route_pattern"],
+            "handler_name": handler_name,
+            "handler_file": handler_file,
+            "line_number": best["line_number"],
+            "full_line": best["full_line"],
+            "import_statement": import_statement,
+            "error": f"Could not read handler file. Tried: {path_variations}",
+        }
+
+    # === STEP 4: Verify handler relevance ===
+    endpoint_tokens = [t.lower() for t in re.split(r"[/_\-\.]", target_endpoint) if t and len(t) > 2 and not t.isdigit()]
+    content_lower = handler_content.lower()
+    found_keywords = [t for t in endpoint_tokens if t in content_lower]
+    missing_keywords = [t for t in endpoint_tokens if t not in content_lower]
+
+    # Vulnerability patterns
+    vuln_patterns = [
+        r"innerHTML",
+        r"document\.write",
+        r"\.html\s*\(",
+        r"dangerouslySetInnerHTML",
+        r"v-html",
+        r"\$\{.*\}",
+        r"template\s*literal",
+        r"\.json\s*\(",
+        r"res\.\w+\s*\(",
+        r"render\s*\(",
+    ]
+    patterns_found = [p for p in vuln_patterns if re.search(p, handler_content, re.IGNORECASE)]
+
+    is_relevant = len(found_keywords) >= 1 or len(patterns_found) >= 2
+    relevance_score = min(1.0, (len(found_keywords) / max(1, len(endpoint_tokens))) * 0.5 + len(patterns_found) * 0.1)
+
+    return {
+        "route_pattern": best["route_pattern"],
+        "handler_name": handler_name,
+        "handler_file": handler_path_used,
+        "line_number": best["line_number"],
+        "full_line": best["full_line"],
+        "import_statement": import_statement,
+        "handler_content": handler_content,
+        "verification": {
+            "is_relevant": is_relevant,
+            "relevance_score": round(relevance_score, 2),
+            "endpoint_keywords_found": found_keywords,
+            "endpoint_keywords_missing": missing_keywords,
+            "vulnerability_patterns_found": patterns_found,
+        }
+    }
+
+
+# =============================================================================
 # MAIN
 # =============================================================================
 def parse_args():
@@ -767,6 +1285,10 @@ def main():
             read_source_file,
             find_definition,
             identify_handler_file,
+            find_route_handler,
+            locate_handler_file,
+            verify_handler_relevance,
+            trace_endpoint_to_handler,
         ],
         model=model,
         additional_authorized_imports=["json", "re", "collections"],
@@ -776,68 +1298,151 @@ def main():
     task = f"""
 You are a security code tracer agent. Your goal is to trace DAST findings to the exact source code that handles the vulnerable endpoint.
 
-Available tools:
-- read_findings_from_csv(): Get security findings from CSV
-- extract_dast_request(finding): Extract HTTP request details from a finding
-- tokenize_endpoint(endpoint): Break endpoint into searchable tokens
-- search_ast_with_tokens(tokens, project_name): Search AST database for matching code
-- get_project_metadata(project_name): Get routing style and routing files
-- read_source_file(file_path): Read actual source code from the codebase (returns dict with 'content', 'file_path', 'lines_read' or 'error')
-- find_definition(name, project_name): Find where a function/class is defined in AST database
-- identify_handler_file(...): Fallback heuristic matching (use only if other methods fail)
-
 PROJECT: '{PROJECT_NAME}'
-
 TASK: Trace the first DAST finding to its handler file.
 
-CRITICAL RULES:
-1. You MUST use the ACTUAL data from the CSV finding - never hardcode values
-2. All vulnerability names, endpoints, and file paths must come from variables
-3. Do NOT assume file extensions or directory structures - derive them from metadata
+=== AVAILABLE TOOLS ===
+- read_findings_from_csv(): Get security findings from CSV
+- extract_dast_request(finding): Extract HTTP request details from a finding
+- get_project_metadata(project_name): Get routing style and routing files
+- read_source_file(file_path, max_lines=500): Read source code from codebase. Use max_lines=2000 for routing files!
+- find_route_handler(routing_file_content, target_endpoint, target_method): Parse routing file to find handler for endpoint
+- locate_handler_file(routing_file_content, handler_name, project_name): Find where handler is defined
+- verify_handler_relevance(file_content, endpoint, vulnerability_type): Verify handler is correct
+- find_definition(name, project_name): Search AST database for definitions
+- tokenize_endpoint(endpoint): Break endpoint into tokens (for fallback search)
+- search_ast_with_tokens(tokens, project_name): Search AST database
+- identify_handler_file(...): Fallback heuristic matching
 
-DATA STRUCTURES:
+=== CRITICAL RULES ===
+1. You MUST use ACTUAL data from the CSV finding - NEVER hardcode values
+2. You MUST actually trace through routing files - NEVER guess handler files
+3. You MUST verify the handler file exists and is relevant before outputting
+4. If read_source_file() returns an error, the path is WRONG - find the correct one
+5. NEVER output a handler file that you haven't successfully read and verified
+6. ALWAYS use variables: endpoint, method, vulnerability - NEVER type literal endpoint strings like '/rest/products/search'
+7. The endpoint variable contains the ACTUAL path from the finding - USE IT in find_route_handler()
 
-Finding dict keys: 'index', 'application', 'observation' (vulnerability name), 'severity', 'summary', 'implication', 'recommendation', 'metadata', 'comment', 'instance_details'
+=== DATA STRUCTURES ===
+Finding keys: 'index', 'application', 'observation' (vulnerability name), 'severity', 'summary', 'implication', 'recommendation', 'metadata', 'comment', 'instance_details'
+DAST request keys: 'method', 'path', 'endpoint', 'host', 'referer', 'query_params', 'raw_request'
+Project metadata keys: 'project_name', 'routing_style', 'routing_files', 'routing_reason', 'routing_evidence'
 
-DAST request dict keys: 'method', 'path', 'endpoint', 'host', 'referer', 'query_params', 'raw_request'
+=== MANDATORY STEPS ===
 
-Project metadata dict keys: 'project_name', 'routing_style', 'routing_files', 'routing_reason', 'routing_evidence'
-
-STEP 1: Get the finding and extract request details
-- Call read_findings_from_csv() and get findings[0]
-- Call extract_dast_request(finding) to get endpoint and method
-- Use finding['observation'] for vulnerability name (NOT 'name')
-- Use finding['severity'] for severity
+STEP 1: Extract finding data
+- findings = read_findings_from_csv()
+- finding = findings[0]
+- dast_request = extract_dast_request(finding)
+- Store: endpoint = dast_request['endpoint'], method = dast_request['method']
+- Store: vulnerability = finding['observation'], severity = finding['severity']
 
 STEP 2: Get project metadata
-- Call get_project_metadata(project_name='{PROJECT_NAME}')
-- This gives you routing_style and routing_files
+- metadata = get_project_metadata(project_name='{PROJECT_NAME}')
+- Store: routing_style = metadata['routing_style']
+- Note the routing_files list
 
-STEP 3: Identify the handler based on routing_style
+STEP 3: Find the handler - APPROACH DEPENDS ON ROUTING STYLE
 
-For CONVENTION-BASED or DIRECTORY-BASED routing:
-- The URL path maps to file system path
-- Derive handler path from the endpoint variable
-- Try common index files based on project type (check routing_files for hints about language)
+=== IF routing_style is "Convention-based" or "Directory-based" ===
+The URL path maps DIRECTLY to file system path:
+- endpoint '/vulnerabilities/brute/' → file 'vulnerabilities/brute/index.php'
+- endpoint '/api/users' → file 'api/users/index.js' or 'api/users.py'
 
-For DECLARATIVE, IMPERATIVE, or CONFIG-BASED routing:
-- Read the routing files using read_source_file()
-- Analyze the routing definitions to find which handler/controller handles the endpoint
-- Use find_definition() to locate where the handler is defined
+Steps:
+3a. Derive file path from endpoint:
+    - Strip leading/trailing slashes from endpoint
+    - Check routing_files for language hints (.php, .ts, .js, .py)
+    - Try: endpoint + '/index.ext' or endpoint + '.ext'
 
-For UNKNOWN routing:
-- Use search_ast_with_tokens() with tokens from the endpoint
-- Use identify_handler_file() as fallback
+3b. Read the handler file:
+    - handler_file = read_source_file(derived_path)
+    - If error, try alternative extensions
 
-STEP 4: Verify the handler file
-- Use read_source_file() to confirm the file exists
-- The function returns a dict - check for 'error' key to detect failures
+3c. Verify: verify_handler_relevance(handler_file['content'], endpoint, vulnerability)
+
+=== IF routing_style is "Declarative" or "Imperative" or "Config-based" ===
+Routes are defined in config files that map URLs to handlers:
+- Express: app.get('/path', handlerFunction)
+- Flask: @app.route('/path')
+- Django: path('route/', view_func)
+- Laravel: Route::get('/path', [Controller::class, 'method'])
+
+Steps:
+3a. Read the FULL routing file (use max_lines=2000 to ensure you get all routes):
+    - routing_content = read_source_file(metadata['routing_files'][0], max_lines=2000)
+    - If error, try other files from routing_files list
+    - IMPORTANT: Routing files can be large - always use max_lines=2000
+
+3b. USE THE COMBINED TOOL - trace_endpoint_to_handler (DO NOT call separate tools):
+    - trace_result = trace_endpoint_to_handler(routing_content['content'], endpoint, method, '{PROJECT_NAME}')
+    - This automatically finds route, locates handler file, reads it, AND verifies in ONE call
+    - Returns: route_pattern, handler_name, handler_file, handler_content, verification
+    - USE THE VARIABLES endpoint and method - NOT literal strings!
+
+3c. Use the trace_result directly (DO NOT call read_source_file or verify_handler_relevance):
+    - handler_content is in trace_result['handler_content']
+    - verification is in trace_result['verification']
+    - handler_file path is in trace_result['handler_file']
+    - Skip to STEP 4 - all data is ready in trace_result!
+
+=== IF routing_style is "Unknown" or other ===
+Use token-based search as fallback:
+
+Steps:
+3a. Tokenize the endpoint:
+    - tokens = tokenize_endpoint(endpoint)
+
+3b. Search AST database:
+    - results = search_ast_with_tokens(tokens, '{PROJECT_NAME}')
+
+3c. Try top candidate files:
+    - For each file in results['top_files']:
+        - handler_file = read_source_file(file)
+        - verification = verify_handler_relevance(handler_file['content'], endpoint, vulnerability)
+        - If verification['is_relevant']: use this file and break
+
+3d. Fallback heuristic:
+    - If no file verified, use identify_handler_file(dast_request, results['top_files'], metadata)
+
+STEP 4: Final verification (for Declarative routing, this is already done in trace_result)
+- For Declarative routing: check trace_result['verification']['is_relevant']
+- For other routing styles: ensure verify_handler_relevance returned is_relevant=True
+- If verification fails, try alternative approaches from other routing style sections
 
 STEP 5: Output the trace result
-- Print all findings using the ACTUAL variable values
-- Call final_answer() with a dict containing all trace information
+ONLY after successful verification, call final_answer() with:
+{{
+    'finding': {{
+        'vulnerability': <from finding['observation']>,
+        'severity': <from finding['severity']>,
+        'application': <from finding['application']>,
+        'summary': <from finding['summary']>
+    }},
+    'request': {{
+        'method': <from dast_request>,
+        'endpoint': <from dast_request>,
+        'host': <from dast_request>
+    }},
+    'trace': {{
+        'routing_style': <from metadata>,
+        'routing_file': <the file you read>,
+        'route_pattern': <from trace_result>,
+        'handler_name': <from trace_result>,
+        'handler_file': <from trace_result['handler_file']>
+    }},
+    'verification': {{
+        'is_relevant': <from trace_result['verification']>,
+        'endpoint_keywords_found': <from trace_result['verification']>,
+        'relevance_score': <from trace_result['verification']>
+    }}
+}}
 
-Remember: Every value in your output must come from the variables you retrieved, not hardcoded strings.
+=== FAILURE HANDLING ===
+If you cannot trace to a verified handler after trying all alternatives:
+- Report what you attempted
+- Report where the trace broke down
+- Do NOT fabricate handler information
 """
 
     try:
