@@ -1223,6 +1223,260 @@ def trace_endpoint_to_handler(
 
 
 # =============================================================================
+# STEP 13: Locate Vulnerability in Handler Code
+# =============================================================================
+@tool
+def locate_vulnerability_in_code(
+    handler_content: str,
+    handler_file: str,
+    vulnerability_type: str,
+    finding_summary: str,
+    finding_implication: str,
+    finding_recommendation: str,
+) -> dict:
+    """
+    Analyze handler code to locate the exact lines where the vulnerability exists.
+    Uses the finding details (summary, implication, recommendation) to understand
+    what weakness to look for in the code.
+
+    Args:
+        handler_content (str): The source code of the handler file.
+        handler_file (str): Path to the handler file (for reference).
+        vulnerability_type (str): Type of vulnerability (e.g., 'Stored XSS', 'SQL Injection').
+        finding_summary (str): Summary of the finding from DAST report.
+        finding_implication (str): Implication/impact of the vulnerability.
+        finding_recommendation (str): Recommended fix from DAST report.
+
+    Returns:
+        dict: Analysis result with vulnerable code locations and explanation.
+    """
+    lines = handler_content.split("\n")
+    vulnerable_lines = []
+    analysis_notes = []
+
+    # Normalize vulnerability type for pattern matching
+    vuln_lower = vulnerability_type.lower()
+
+    # === Define vulnerability-specific patterns ===
+
+    # XSS patterns - user input rendered without sanitization
+    xss_sink_patterns = [
+        (r"innerHTML\s*=", "innerHTML assignment - renders HTML directly"),
+        (r"document\.write\s*\(", "document.write - renders content directly"),
+        (r"\.html\s*\(", "jQuery .html() - renders HTML directly"),
+        (r"dangerouslySetInnerHTML", "React dangerouslySetInnerHTML - bypasses sanitization"),
+        (r"v-html", "Vue v-html directive - renders raw HTML"),
+        (r"render\s*\([^)]*\)", "render function - may output unsanitized content"),
+        (r"\{\{\s*\w+\s*\}\}", "template interpolation - may render user input"),
+    ]
+
+    # Stored XSS patterns - user input stored without sanitization
+    stored_xss_patterns = [
+        (r"\.insert\s*\(", "database insert - storing user input"),
+        (r"\.save\s*\(", "database save - storing user input"),
+        (r"\.create\s*\(", "database create - storing user input"),
+        (r"\.update\s*\(", "database update - storing user input"),
+        (r"\.push\s*\(", "array push - storing user input"),
+        (r"\.set\s*\(", "set operation - storing user input"),
+        (r"\.write\s*\(", "write operation - storing user input"),
+    ]
+
+    # SQL Injection patterns
+    sqli_patterns = [
+        (r"[\"\'].*\$\{.*\}.*[\"\']", "template literal in SQL - injectable"),
+        (r"[\"\'].*\+.*[\"\']", "string concatenation in SQL - injectable"),
+        (r"\.query\s*\([^)]*[\"\'].*\+", "raw SQL query with concatenation"),
+        (r"\.execute\s*\([^)]*[\"\'].*\+", "SQL execute with concatenation"),
+        (r"\.raw\s*\(", "raw SQL query - potential injection"),
+        (r"f[\"\'].*SELECT|INSERT|UPDATE|DELETE", "f-string SQL query"),
+    ]
+
+    # Command Injection patterns
+    cmdi_patterns = [
+        (r"exec\s*\(", "exec - command execution"),
+        (r"spawn\s*\(", "spawn - command execution"),
+        (r"system\s*\(", "system - command execution"),
+        (r"popen\s*\(", "popen - command execution"),
+        (r"subprocess\.", "subprocess - command execution"),
+        (r"child_process\.", "child_process - command execution"),
+        (r"shell\s*=\s*True", "shell=True - command injection risk"),
+    ]
+
+    # Path Traversal patterns
+    path_traversal_patterns = [
+        (r"\.readFile\s*\(", "readFile - file access"),
+        (r"\.readFileSync\s*\(", "readFileSync - file access"),
+        (r"open\s*\(", "open - file access"),
+        (r"\.join\s*\([^)]*req\.", "path.join with user input"),
+        (r"\.resolve\s*\([^)]*req\.", "path.resolve with user input"),
+    ]
+
+    # User input source patterns (common across vulnerabilities)
+    user_input_patterns = [
+        (r"req\.body\.\w+", "request body parameter"),
+        (r"req\.params\.\w+", "URL parameter"),
+        (r"req\.query\.\w+", "query string parameter"),
+        (r"req\.headers\[", "request header"),
+        (r"request\.form\[", "form data (Flask)"),
+        (r"request\.args\.", "query args (Flask)"),
+        (r"\$_GET\[", "GET parameter (PHP)"),
+        (r"\$_POST\[", "POST parameter (PHP)"),
+        (r"\$_REQUEST\[", "REQUEST parameter (PHP)"),
+        (r"params\[", "params access"),
+    ]
+
+    # Select patterns based on vulnerability type
+    sink_patterns = []
+    if "xss" in vuln_lower:
+        if "stored" in vuln_lower:
+            sink_patterns = stored_xss_patterns + xss_sink_patterns
+            analysis_notes.append("Looking for: data storage without sanitization (Stored XSS)")
+        else:
+            sink_patterns = xss_sink_patterns
+            analysis_notes.append("Looking for: output rendering without sanitization (Reflected XSS)")
+    elif "sql" in vuln_lower or "injection" in vuln_lower and "sql" in finding_summary.lower():
+        sink_patterns = sqli_patterns
+        analysis_notes.append("Looking for: SQL queries with user input concatenation")
+    elif "command" in vuln_lower or "os" in vuln_lower:
+        sink_patterns = cmdi_patterns
+        analysis_notes.append("Looking for: command execution with user input")
+    elif "path" in vuln_lower or "traversal" in vuln_lower or "lfi" in vuln_lower:
+        sink_patterns = path_traversal_patterns
+        analysis_notes.append("Looking for: file operations with user input")
+    else:
+        # Generic - use all patterns
+        sink_patterns = stored_xss_patterns + xss_sink_patterns + sqli_patterns
+        analysis_notes.append("Using generic vulnerability patterns")
+
+    # Extract keywords from finding details to guide search
+    finding_keywords = set()
+    for text in [finding_summary, finding_implication, finding_recommendation]:
+        words = re.findall(r'\b\w+\b', text.lower())
+        for word in words:
+            if len(word) > 3 and word not in ['the', 'and', 'for', 'this', 'that', 'with', 'from', 'will', 'when', 'user', 'input']:
+                finding_keywords.add(word)
+
+    analysis_notes.append(f"Keywords from finding: {list(finding_keywords)[:10]}")
+
+    # === Scan code for vulnerabilities ===
+
+    # First, find all user input sources
+    user_input_lines = []
+    for line_num, line in enumerate(lines, 1):
+        for pattern, desc in user_input_patterns:
+            if re.search(pattern, line, re.IGNORECASE):
+                # Extract the variable/field name
+                match = re.search(pattern, line)
+                if match:
+                    user_input_lines.append({
+                        "line_number": line_num,
+                        "code": line.strip(),
+                        "input_type": desc,
+                        "match": match.group(0),
+                    })
+
+    # Then, find sink patterns (where data is stored/rendered)
+    sink_lines = []
+    for line_num, line in enumerate(lines, 1):
+        for pattern, desc in sink_patterns:
+            if re.search(pattern, line, re.IGNORECASE):
+                sink_lines.append({
+                    "line_number": line_num,
+                    "code": line.strip(),
+                    "sink_type": desc,
+                })
+
+    # === Identify vulnerable code paths ===
+    # A vulnerability exists when user input flows to a sink without sanitization
+
+    for sink in sink_lines:
+        sink_line = sink["line_number"]
+        sink_code = sink["code"]
+
+        # Check if any user input is used in or near this sink
+        for user_input in user_input_lines:
+            input_var = user_input["match"]
+            # Check if the input variable appears in the sink line or nearby context
+            context_start = max(0, sink_line - 5)
+            context_end = min(len(lines), sink_line + 2)
+            context = "\n".join(lines[context_start:context_end])
+
+            if input_var in context or any(part in sink_code for part in input_var.split(".")):
+                # Found a potential vulnerability
+                vulnerable_lines.append({
+                    "line_number": sink_line,
+                    "code": sink_code,
+                    "vulnerability_type": vulnerability_type,
+                    "sink_type": sink["sink_type"],
+                    "user_input": user_input["match"],
+                    "user_input_line": user_input["line_number"],
+                    "explanation": f"User input '{user_input['match']}' flows to {sink['sink_type']} without sanitization",
+                    "context": {
+                        "before": lines[max(0, sink_line - 3):sink_line - 1],
+                        "vulnerable_line": lines[sink_line - 1] if sink_line <= len(lines) else "",
+                        "after": lines[sink_line:min(len(lines), sink_line + 2)],
+                    }
+                })
+
+    # If no direct flow found, report sinks as potential vulnerabilities
+    if not vulnerable_lines and sink_lines:
+        for sink in sink_lines:
+            vulnerable_lines.append({
+                "line_number": sink["line_number"],
+                "code": sink["code"],
+                "vulnerability_type": vulnerability_type,
+                "sink_type": sink["sink_type"],
+                "user_input": "unknown - manual review needed",
+                "explanation": f"Potential {vulnerability_type} sink found: {sink['sink_type']}",
+                "context": {
+                    "before": lines[max(0, sink["line_number"] - 3):sink["line_number"] - 1],
+                    "vulnerable_line": lines[sink["line_number"] - 1] if sink["line_number"] <= len(lines) else "",
+                    "after": lines[sink["line_number"]:min(len(lines), sink["line_number"] + 2)],
+                }
+            })
+
+    # Check for missing sanitization patterns
+    sanitization_patterns = [
+        r"escape", r"sanitize", r"encode", r"htmlspecialchars", r"strip_tags",
+        r"DOMPurify", r"xss", r"validator", r"clean", r"purify",
+    ]
+    has_sanitization = any(re.search(p, handler_content, re.IGNORECASE) for p in sanitization_patterns)
+
+    if not has_sanitization:
+        analysis_notes.append("WARNING: No sanitization functions detected in handler")
+
+    # Build the result
+    if vulnerable_lines:
+        # Sort by line number
+        vulnerable_lines.sort(key=lambda x: x["line_number"])
+
+        return {
+            "handler_file": handler_file,
+            "vulnerability_type": vulnerability_type,
+            "vulnerable_locations": vulnerable_lines,
+            "total_vulnerabilities_found": len(vulnerable_lines),
+            "user_inputs_found": user_input_lines,
+            "has_sanitization": has_sanitization,
+            "analysis_notes": analysis_notes,
+            "recommendation": finding_recommendation,
+            "primary_vulnerable_line": vulnerable_lines[0]["line_number"],
+            "primary_vulnerable_code": vulnerable_lines[0]["code"],
+        }
+    else:
+        return {
+            "handler_file": handler_file,
+            "vulnerability_type": vulnerability_type,
+            "vulnerable_locations": [],
+            "total_vulnerabilities_found": 0,
+            "user_inputs_found": user_input_lines,
+            "has_sanitization": has_sanitization,
+            "analysis_notes": analysis_notes + ["No clear vulnerability pattern found - manual review recommended"],
+            "recommendation": finding_recommendation,
+            "suggestion": "The vulnerability may be in how the data is rendered/displayed rather than stored",
+        }
+
+
+# =============================================================================
 # MAIN
 # =============================================================================
 def parse_args():
@@ -1289,6 +1543,7 @@ def main():
             locate_handler_file,
             verify_handler_relevance,
             trace_endpoint_to_handler,
+            locate_vulnerability_in_code,
         ],
         model=model,
         additional_authorized_imports=["json", "re", "collections"],
@@ -1306,9 +1561,9 @@ TASK: Trace the first DAST finding to its handler file.
 - extract_dast_request(finding): Extract HTTP request details from a finding
 - get_project_metadata(project_name): Get routing style and routing files
 - read_source_file(file_path, max_lines=500): Read source code from codebase. Use max_lines=2000 for routing files!
-- find_route_handler(routing_file_content, target_endpoint, target_method): Parse routing file to find handler for endpoint
-- locate_handler_file(routing_file_content, handler_name, project_name): Find where handler is defined
-- verify_handler_relevance(file_content, endpoint, vulnerability_type): Verify handler is correct
+- trace_endpoint_to_handler(...): COMBINED tool - finds route, locates handler, reads it, verifies
+- locate_vulnerability_in_code(...): Analyze handler to find exact vulnerable code lines
+- find_route_handler, locate_handler_file, verify_handler_relevance: Individual tools (use trace_endpoint_to_handler instead)
 - find_definition(name, project_name): Search AST database for definitions
 - tokenize_endpoint(endpoint): Break endpoint into tokens (for fallback search)
 - search_ast_with_tokens(tokens, project_name): Search AST database
@@ -1410,14 +1665,33 @@ STEP 4: Final verification (for Declarative routing, this is already done in tra
 - For other routing styles: ensure verify_handler_relevance returned is_relevant=True
 - If verification fails, try alternative approaches from other routing style sections
 
-STEP 5: Output the trace result
+STEP 5: Locate the vulnerability in the handler code
+- Use the finding details (summary, implication, recommendation) to understand what to look for
+- Call locate_vulnerability_in_code() with handler content and finding details:
+    vuln_analysis = locate_vulnerability_in_code(
+        handler_content=trace_result['handler_content'],
+        handler_file=trace_result['handler_file'],
+        vulnerability_type=vulnerability,
+        finding_summary=finding['summary'],
+        finding_implication=finding['implication'],
+        finding_recommendation=finding['recommendation']
+    )
+- This analyzes the code to find:
+    - Exact line numbers where vulnerability exists
+    - User input sources (req.body, req.params, etc.)
+    - Dangerous sinks (database operations, rendering, etc.)
+    - Whether sanitization is present
+
+STEP 6: Output the trace result with vulnerability location
 ONLY after successful verification, call final_answer() with:
 {{
     'finding': {{
         'vulnerability': <from finding['observation']>,
         'severity': <from finding['severity']>,
         'application': <from finding['application']>,
-        'summary': <from finding['summary']>
+        'summary': <from finding['summary']>,
+        'implication': <from finding['implication']>,
+        'recommendation': <from finding['recommendation']>
     }},
     'request': {{
         'method': <from dast_request>,
@@ -1430,6 +1704,15 @@ ONLY after successful verification, call final_answer() with:
         'route_pattern': <from trace_result>,
         'handler_name': <from trace_result>,
         'handler_file': <from trace_result['handler_file']>
+    }},
+    'vulnerability_location': {{
+        'vulnerable_line_number': <from vuln_analysis['primary_vulnerable_line']>,
+        'vulnerable_code': <from vuln_analysis['primary_vulnerable_code']>,
+        'user_input_source': <from vuln_analysis['vulnerable_locations'][0]['user_input']>,
+        'sink_type': <from vuln_analysis['vulnerable_locations'][0]['sink_type']>,
+        'has_sanitization': <from vuln_analysis['has_sanitization']>,
+        'explanation': <from vuln_analysis['vulnerable_locations'][0]['explanation']>,
+        'total_issues_found': <from vuln_analysis['total_vulnerabilities_found']>
     }},
     'verification': {{
         'is_relevant': <from trace_result['verification']>,
