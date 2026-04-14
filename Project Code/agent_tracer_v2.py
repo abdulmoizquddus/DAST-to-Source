@@ -219,154 +219,67 @@ def main():
     tracer_task = f"""
 You are a routing tracer agent. Trace the DAST finding's endpoint to its handler file.
 
-PROJECT: '{PROJECT_NAME}'
+PROJECT_NAME = '{PROJECT_NAME}'
 
-Execute these steps IN ORDER. Complete each step before moving to the next.
-
-## STEP 1: EXTRACT DAST FINDING
-
-Execute this code:
+Load and follow the tracer-workflow skill:
 ```python
-findings = read_findings_from_csv()
-finding = findings[0]
-request_info = extract_dast_request(finding)
-
-# Store in DAST_* variables - MUST use these throughout
-DAST_VULNERABILITY = finding['observation']
-DAST_SEVERITY = finding['severity']
-DAST_SUMMARY = finding['summary']
-DAST_IMPLICATION = finding['implication']
-DAST_RECOMMENDATION = finding['recommendation']
-DAST_METHOD = request_info['method']
-DAST_ENDPOINT = request_info['endpoint']
-DAST_HOST = request_info['host']
-
-print("DAST_ENDPOINT:", DAST_ENDPOINT)
-print("DAST_METHOD:", DAST_METHOD)
-print("DAST_VULNERABILITY:", DAST_VULNERABILITY)
+skill = read_skill('tracer-workflow')
+print(skill)
 ```
 
-## STEP 2: GET PROJECT METADATA
+Then execute the workflow steps described in the skill, using the available tools.
 
-Execute this code:
+## Quick Reference (from skill)
+
+Step 1 - Extract finding:
 ```python
-metadata = get_project_metadata('{PROJECT_NAME}')
-routing_files = metadata.get('routing_files', [])
-print("Routing files:", routing_files)
+finding = extract_dast_finding_details(0)
+print("Endpoint:", finding['endpoint'])
+print("Method:", finding['method'])
+print("Vulnerability:", finding['vulnerability'])
 ```
 
-## STEP 3: FIND THE ROUTE DEFINITION
-
-Search routing files for the route that handles DAST_ENDPOINT:
+Step 2 - Search for route:
 ```python
-matched_routing_file = None
-route_definition = None
-matched_content = None
-handler_name = None
-
-for routing_file in routing_files:
-    print(f"\\n--- Searching in: {{routing_file}} ---")
-    routing_content = read_code_file(routing_file, max_lines=5000)
-
-    if 'error' in routing_content:
-        print(f"Skipping: {{routing_content['error']}}")
-        continue
-
-    content = routing_content['content']
-
-    # Use find_route_in_file tool to search for the route
-    route_result = find_route_in_file(content, DAST_ENDPOINT, DAST_METHOD)
-    print(f"Matches found: {{route_result['total_matches']}}")
-
-    if route_result['total_matches'] > 0:
-        matched_routing_file = routing_file
-        matched_content = content
-        route_definition = route_result['matches']
-
-        print("\\n=== ROUTE DEFINITION FOUND ===")
-        for match in route_definition:
-            print(f"Line {{match['line_number']}} [{{match['match_type']}}]: {{match['content']}}")
-            if match.get('handler_name'):
-                handler_name = match['handler_name']
-                print(f"Handler extracted: {{handler_name}}")
-        print("=== END ROUTE DEFINITION ===\\n")
-        break
-
-if route_definition is None:
-    print("WARNING: No route definition found in routing files.")
+route_result = search_route_in_project(PROJECT_NAME, finding['endpoint'], finding['method'])
+print("Found:", route_result['found'])
+if route_result['found']:
+    print("File:", route_result['routing_file'])
+    print("Handler:", route_result['handler_name'])
 ```
 
-## STEP 4: LOCATE HANDLER FILE
-
-Find where the handler function is defined:
+Step 3 - Locate handler file:
 ```python
-handler_file = None
-
-if handler_name:
-    print(f"\\nLooking up '{{handler_name}}' in AST database...")
-    definition = find_definition(handler_name, '{PROJECT_NAME}')
-    print("Definition result:", definition)
-
-    if definition and 'file' in definition:
-        handler_file = definition['file']
-        print(f"Handler file found: {{handler_file}}")
-    else:
-        # Try searching in imports of the routing file
-        print("Not found in AST, checking imports in routing file...")
-        if matched_content:
-            import_result = extract_handler_file_from_imports(matched_content, handler_name)
-            print("Import search result:", import_result)
-            if import_result.get('found'):
-                handler_file = import_result['file_path']
-                print(f"Handler file from import: {{handler_file}}")
-else:
-    print("No handler name extracted from route definition")
-
-print("\\nHandler name:", handler_name)
-print("Handler file:", handler_file)
+handler_result = locate_handler_file(
+    route_result.get('handler_name'),
+    PROJECT_NAME,
+    route_result.get('file_content')
+)
+print("Handler file:", handler_result.get('handler_file'))
 ```
 
-## STEP 5: OUTPUT
-
-Call final_answer() using the DAST_* variables from Step 1:
+Step 4 - Output:
 ```python
-# Determine status based on what was found
-if handler_file:
-    status = "success"
-elif route_definition:
-    status = "partial"  # Found route but not handler file
-else:
-    status = "failed"  # Found nothing
-
-# Get route definition as string for output
-route_lines = [m['content'] for m in (route_definition or [])]
-
 final_answer({{
-    "status": status,
+    "status": "success" if handler_result.get('found') else ("partial" if route_result['found'] else "failed"),
     "finding": {{
-        "vulnerability": DAST_VULNERABILITY,
-        "severity": DAST_SEVERITY,
-        "summary": DAST_SUMMARY,
-        "implication": DAST_IMPLICATION,
-        "recommendation": DAST_RECOMMENDATION
+        "vulnerability": finding['vulnerability'],
+        "severity": finding['severity'],
+        "summary": finding['summary'],
+        "implication": finding['implication'],
+        "recommendation": finding['recommendation']
     }},
     "request": {{
-        "method": DAST_METHOD,
-        "endpoint": DAST_ENDPOINT,
-        "host": DAST_HOST
+        "method": finding['method'],
+        "endpoint": finding['endpoint'],
+        "host": finding['host']
     }},
-    "routing_file": matched_routing_file or "Not found",
-    "route_definition": route_lines,
-    "handler_name": handler_name or "Not extracted",
-    "handler_file": handler_file or "Not found"
+    "routing_file": route_result.get('routing_file', 'Not found'),
+    "route_definition": [m['content'] for m in route_result.get('route_matches', [])],
+    "handler_name": route_result.get('handler_name', 'Not extracted'),
+    "handler_file": handler_result.get('handler_file', 'Not found')
 }})
 ```
-
-CRITICAL RULES:
-- Use DAST_* variables from Step 1 for finding and request fields
-- Use matched_routing_file from Step 3 (the file where endpoint was found)
-- Use handler_file found in Step 4
-- Do NOT hardcode or fabricate any values
 """
 
     # =========================================================================
