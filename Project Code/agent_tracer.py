@@ -44,7 +44,13 @@ class OutputLogger:
         self.ansi_escape = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
 
     def write(self, message: str):
-        self.terminal.write(message)
+        # Handle encoding errors for Windows console
+        try:
+            self.terminal.write(message)
+        except UnicodeEncodeError:
+            # Replace problematic characters with ASCII equivalents
+            safe_message = message.encode(self.terminal.encoding or 'cp1252', errors='replace').decode(self.terminal.encoding or 'cp1252')
+            self.terminal.write(safe_message)
         self.log_file.write(self.ansi_escape.sub("", message))
 
     def flush(self):
@@ -176,54 +182,89 @@ def extract_dast_request(finding: dict) -> dict:
     Returns:
         dict: Structured DAST request with method, path, host, query params, etc.
     """
-    # Try Comment field first (usually contains full HTTP request)
-    raw_request = finding.get("comment", "") or finding.get("instance_details", "")
-
-    if not raw_request.strip():
-        # Fallback: try to extract URL from metadata
-        metadata = finding.get("metadata", "")
-        url_match = re.search(r"URL\s*=\s*(https?://[^\s,]+)", metadata, re.IGNORECASE)
+    # Helper function to extract URL from text fields
+    def extract_url_from_field(field_content: str) -> dict | None:
+        if not field_content:
+            return None
+        url_match = re.search(r"URL\s*=\s*(https?://[^\s,\n]+)", field_content, re.IGNORECASE)
         if url_match:
             url = url_match.group(1).strip()
             parsed = urlparse(url)
+            # Remove fragment (e.g., #/login) from path for cleaner endpoint
             path = parsed.path or "/"
             if parsed.query:
                 path = f"{path}?{parsed.query}"
             return {
-                "method": "GET",
+                "method": "GET",  # Default to GET when extracted from URL
                 "path": path,
                 "endpoint": parsed.path or "/",
                 "host": parsed.netloc,
                 "referer": "",
                 "query_params": dict(parse_qsl(parsed.query)),
-                "raw_request": "",
+                "raw_request": field_content[:500],
             }
-        return {"error": "No DAST request found in finding"}
+        return None
 
-    # Parse HTTP request line
-    lines = [line.strip() for line in raw_request.splitlines() if line.strip()]
-    if not lines:
-        return {"error": "Empty request"}
+    # Try Comment field first (usually contains full HTTP request)
+    raw_request = finding.get("comment", "") or finding.get("instance_details", "")
 
     method = ""
     path = ""
     headers = {}
 
-    # First line: GET /path HTTP/1.1
-    request_match = re.match(
-        r"^(GET|POST|PUT|DELETE|PATCH|OPTIONS|HEAD)\s+([^\s]+)\s+HTTP/\d(?:\.\d)?$",
-        lines[0],
-        re.IGNORECASE,
-    )
-    if request_match:
-        method = request_match.group(1).upper()
-        path = request_match.group(2)
+    if raw_request.strip():
+        # Parse HTTP request line
+        lines = [line.strip() for line in raw_request.splitlines() if line.strip()]
 
-    # Parse headers
-    for line in lines[1:]:
-        if ":" in line:
-            key, value = line.split(":", 1)
-            headers[key.strip().lower()] = value.strip()
+        if lines:
+            # Scan lines to find the HTTP request line (may not be first line)
+            # e.g., "Request:" header line may come before "GET /path HTTP/1.1"
+            for i, line in enumerate(lines):
+                request_match = re.match(
+                    r"^(GET|POST|PUT|DELETE|PATCH|OPTIONS|HEAD)\s+([^\s]+)\s+HTTP/\d(?:\.\d)?$",
+                    line,
+                    re.IGNORECASE,
+                )
+                if request_match:
+                    method = request_match.group(1).upper()
+                    path = request_match.group(2)
+                    # Parse headers from remaining lines
+                    for header_line in lines[i + 1:]:
+                        if ":" in header_line:
+                            key, value = header_line.split(":", 1)
+                            headers[key.strip().lower()] = value.strip()
+                    break
+
+    # If HTTP request parsing failed (no method/path), try fallback methods
+    if not method or not path:
+        # Try metadata field first (more reliable for some DAST tools)
+        metadata = finding.get("metadata", "")
+        result = extract_url_from_field(metadata)
+        if result:
+            return result
+
+        # Try comment field for URL extraction
+        result = extract_url_from_field(raw_request)
+        if result:
+            return result
+
+        # Try summary field as last resort
+        summary = finding.get("summary", "")
+        result = extract_url_from_field(summary)
+        if result:
+            return result
+
+        # Nothing worked
+        return {
+            "error": "No DAST request found in finding",
+            "method": "",
+            "path": "",
+            "endpoint": "/",
+            "host": "",
+            "referer": "",
+            "query_params": {},
+            "raw_request": raw_request[:500] if raw_request else "",
+        }
 
     parsed_path = urlparse(path)
     query_params = dict(parse_qsl(parsed_path.query))
@@ -1300,6 +1341,8 @@ def locate_vulnerability_in_code(
         (r"subprocess\.", "subprocess - command execution"),
         (r"child_process\.", "child_process - command execution"),
         (r"shell\s*=\s*True", "shell=True - command injection risk"),
+        (r"shell_exec\s*\(", "shell_exec - PHP command execution"),
+        (r"passthru\s*\(", "passthru - PHP command execution"),
     ]
 
     # Path Traversal patterns
@@ -1309,6 +1352,30 @@ def locate_vulnerability_in_code(
         (r"open\s*\(", "open - file access"),
         (r"\.join\s*\([^)]*req\.", "path.join with user input"),
         (r"\.resolve\s*\([^)]*req\.", "path.resolve with user input"),
+        (r"include\s*\(", "include - PHP file inclusion"),
+        (r"require\s*\(", "require - PHP file inclusion"),
+        (r"include_once\s*\(", "include_once - PHP file inclusion"),
+        (r"require_once\s*\(", "require_once - PHP file inclusion"),
+        (r"file_get_contents\s*\(", "file_get_contents - PHP file read"),
+        (r"fopen\s*\(", "fopen - PHP file open"),
+    ]
+
+    # CSRF patterns - forms without CSRF tokens
+    csrf_patterns = [
+        (r"<form[^>]*>", "HTML form - check for CSRF token"),
+        (r"\$_GET\[", "GET parameter used - state-changing via GET is CSRF risk"),
+        (r"password", "password field - sensitive action needs CSRF protection"),
+        (r"mysqli_query\s*\(", "database query - state-changing action needs CSRF"),
+        (r"mysql_query\s*\(", "database query - state-changing action needs CSRF"),
+        (r"UPDATE\s+", "SQL UPDATE - state-changing needs CSRF protection"),
+        (r"INSERT\s+", "SQL INSERT - state-changing needs CSRF protection"),
+        (r"DELETE\s+", "SQL DELETE - state-changing needs CSRF protection"),
+    ]
+
+    # CSRF token patterns (to check if protection exists)
+    csrf_token_patterns = [
+        r"csrf_token", r"csrfToken", r"_token", r"anti_csrf",
+        r"checkToken", r"verify.*token", r"validateToken",
     ]
 
     # User input source patterns (common across vulnerabilities)
@@ -1327,6 +1394,7 @@ def locate_vulnerability_in_code(
 
     # Select patterns based on vulnerability type
     sink_patterns = []
+    is_csrf_check = False
     if "xss" in vuln_lower:
         if "stored" in vuln_lower:
             sink_patterns = stored_xss_patterns + xss_sink_patterns
@@ -1334,18 +1402,23 @@ def locate_vulnerability_in_code(
         else:
             sink_patterns = xss_sink_patterns
             analysis_notes.append("Looking for: output rendering without sanitization (Reflected XSS)")
-    elif "sql" in vuln_lower or "injection" in vuln_lower and "sql" in finding_summary.lower():
+    elif "sql" in vuln_lower or ("injection" in vuln_lower and "sql" in finding_summary.lower()):
         sink_patterns = sqli_patterns
         analysis_notes.append("Looking for: SQL queries with user input concatenation")
-    elif "command" in vuln_lower or "os" in vuln_lower:
+    elif "csrf" in vuln_lower or "cross site request" in vuln_lower or "forgery" in vuln_lower:
+        # CSRF check - must be before command injection check because "os" appears in "cross"
+        sink_patterns = csrf_patterns
+        is_csrf_check = True
+        analysis_notes.append("Looking for: forms/actions without CSRF token protection")
+    elif "command" in vuln_lower or "os command" in vuln_lower or "exec" in vuln_lower or "rce" in vuln_lower:
         sink_patterns = cmdi_patterns
         analysis_notes.append("Looking for: command execution with user input")
-    elif "path" in vuln_lower or "traversal" in vuln_lower or "lfi" in vuln_lower:
+    elif "path" in vuln_lower or "traversal" in vuln_lower or "lfi" in vuln_lower or "file inclusion" in vuln_lower:
         sink_patterns = path_traversal_patterns
         analysis_notes.append("Looking for: file operations with user input")
     else:
         # Generic - use all patterns
-        sink_patterns = stored_xss_patterns + xss_sink_patterns + sqli_patterns
+        sink_patterns = stored_xss_patterns + xss_sink_patterns + sqli_patterns + csrf_patterns
         analysis_notes.append("Using generic vulnerability patterns")
 
     # Extract keywords from finding details to guide search
@@ -1442,38 +1515,62 @@ def locate_vulnerability_in_code(
     ]
     has_sanitization = any(re.search(p, handler_content, re.IGNORECASE) for p in sanitization_patterns)
 
-    if not has_sanitization:
+    # For CSRF, check if CSRF token protection exists
+    has_csrf_protection = False
+    if is_csrf_check:
+        has_csrf_protection = any(re.search(p, handler_content, re.IGNORECASE) for p in csrf_token_patterns)
+        if not has_csrf_protection:
+            analysis_notes.append("WARNING: No CSRF token protection detected")
+            # For CSRF, if we found state-changing operations without tokens, those are vulnerabilities
+            if not vulnerable_lines and sink_lines:
+                for sink in sink_lines:
+                    vulnerable_lines.append({
+                        "line_number": sink["line_number"],
+                        "code": sink["code"],
+                        "vulnerability_type": vulnerability_type,
+                        "sink_type": sink["sink_type"],
+                        "user_input": "form submission without CSRF token",
+                        "explanation": f"State-changing operation without CSRF protection: {sink['sink_type']}",
+                        "context": {
+                            "before": lines[max(0, sink["line_number"] - 3):sink["line_number"] - 1],
+                            "vulnerable_line": lines[sink["line_number"] - 1] if sink["line_number"] <= len(lines) else "",
+                            "after": lines[sink["line_number"]:min(len(lines), sink["line_number"] + 2)],
+                        }
+                    })
+        else:
+            analysis_notes.append("CSRF token protection detected in code")
+
+    if not has_sanitization and not is_csrf_check:
         analysis_notes.append("WARNING: No sanitization functions detected in handler")
 
-    # Build the result
+    # Sort vulnerable lines by line number if any found
     if vulnerable_lines:
-        # Sort by line number
         vulnerable_lines.sort(key=lambda x: x["line_number"])
 
-        return {
-            "handler_file": handler_file,
-            "vulnerability_type": vulnerability_type,
-            "vulnerable_locations": vulnerable_lines,
-            "total_vulnerabilities_found": len(vulnerable_lines),
-            "user_inputs_found": user_input_lines,
-            "has_sanitization": has_sanitization,
-            "analysis_notes": analysis_notes,
-            "recommendation": finding_recommendation,
-            "primary_vulnerable_line": vulnerable_lines[0]["line_number"],
-            "primary_vulnerable_code": vulnerable_lines[0]["code"],
-        }
-    else:
-        return {
-            "handler_file": handler_file,
-            "vulnerability_type": vulnerability_type,
-            "vulnerable_locations": [],
-            "total_vulnerabilities_found": 0,
-            "user_inputs_found": user_input_lines,
-            "has_sanitization": has_sanitization,
-            "analysis_notes": analysis_notes + ["No clear vulnerability pattern found - manual review recommended"],
-            "recommendation": finding_recommendation,
-            "suggestion": "The vulnerability may be in how the data is rendered/displayed rather than stored",
-        }
+    # Build consistent result structure (always include same keys)
+    primary_line = vulnerable_lines[0]["line_number"] if vulnerable_lines else None
+    primary_code = vulnerable_lines[0]["code"] if vulnerable_lines else None
+    first_vuln = vulnerable_lines[0] if vulnerable_lines else None
+
+    result = {
+        "handler_file": handler_file,
+        "vulnerability_type": vulnerability_type,
+        "vulnerable_locations": vulnerable_lines,
+        "total_vulnerabilities_found": len(vulnerable_lines),
+        "user_inputs_found": user_input_lines,
+        "has_sanitization": has_sanitization if not is_csrf_check else has_csrf_protection,
+        "analysis_notes": analysis_notes,
+        "recommendation": finding_recommendation,
+        "primary_vulnerable_line": primary_line,
+        "primary_vulnerable_code": primary_code,
+    }
+
+    # Add optional fields only when vulnerabilities found
+    if not vulnerable_lines:
+        result["analysis_notes"].append("No clear vulnerability pattern found - manual review recommended")
+        result["suggestion"] = "The vulnerability may be in how the data is rendered/displayed rather than stored"
+
+    return result
 
 
 # =============================================================================
@@ -1543,7 +1640,6 @@ def main():
             locate_handler_file,
             verify_handler_relevance,
             trace_endpoint_to_handler,
-            locate_vulnerability_in_code,
         ],
         model=model,
         additional_authorized_imports=["json", "re", "collections"],
@@ -1561,13 +1657,16 @@ TASK: Trace the first DAST finding to its handler file.
 - extract_dast_request(finding): Extract HTTP request details from a finding
 - get_project_metadata(project_name): Get routing style and routing files
 - read_source_file(file_path, max_lines=500): Read source code from codebase. Use max_lines=2000 for routing files!
-- trace_endpoint_to_handler(...): COMBINED tool - finds route, locates handler, reads it, verifies
-- locate_vulnerability_in_code(...): Analyze handler to find exact vulnerable code lines
+- trace_endpoint_to_handler(...): COMBINED tool - finds route, locates handler, reads it, verifies. Returns handler_content for you to analyze.
 - find_route_handler, locate_handler_file, verify_handler_relevance: Individual tools (use trace_endpoint_to_handler instead)
 - find_definition(name, project_name): Search AST database for definitions
 - tokenize_endpoint(endpoint): Break endpoint into tokens (for fallback search)
 - search_ast_with_tokens(tokens, project_name): Search AST database
 - identify_handler_file(...): Fallback heuristic matching
+
+NOTE: To locate the vulnerability in the handler code, YOU must analyze the code logically (STEP 5).
+The handler code is in trace_result['handler_content']. Use your understanding of the vulnerability
+type and the code to identify the exact vulnerable lines.
 
 === CRITICAL RULES ===
 1. You MUST use ACTUAL data from the CSV finding - NEVER hardcode values
@@ -1665,59 +1764,61 @@ STEP 4: Final verification (for Declarative routing, this is already done in tra
 - For other routing styles: ensure verify_handler_relevance returned is_relevant=True
 - If verification fails, try alternative approaches from other routing style sections
 
-STEP 5: Locate the vulnerability in the handler code
-- Use the finding details (summary, implication, recommendation) to understand what to look for
-- Call locate_vulnerability_in_code() with handler content and finding details:
-    vuln_analysis = locate_vulnerability_in_code(
-        handler_content=trace_result['handler_content'],
-        handler_file=trace_result['handler_file'],
-        vulnerability_type=vulnerability,
-        finding_summary=finding['summary'],
-        finding_implication=finding['implication'],
-        finding_recommendation=finding['recommendation']
-    )
-- This analyzes the code to find:
-    - Exact line numbers where vulnerability exists
-    - User input sources (req.body, req.params, etc.)
-    - Dangerous sinks (database operations, rendering, etc.)
-    - Whether sanitization is present
+STEP 5: Analyze the handler code to locate the vulnerability (DO THIS YOURSELF - NO TOOL)
+You have the handler code in trace_result['handler_content']. Now LOGICALLY analyze it:
+
+5a. Understand what to look for from the finding:
+    - Vulnerability type: finding['observation'] (e.g., 'SQL Injection', 'Stored XSS', 'CSRF')
+    - What happens: finding['implication'] (explains the impact)
+    - How to fix: finding['recommendation'] (hints at what's missing)
+
+5b. Read through the handler code and identify:
+    - WHERE does user input enter? (req.body, req.params, $_POST, $_GET, etc.)
+    - WHERE does that input get used? (database queries, HTML output, file operations, etc.)
+    - IS there proper validation/sanitization between input and use?
+
+5c. For the specific vulnerability type, look for:
+    - SQL Injection: User input concatenated into SQL queries without parameterization
+    - XSS: User input rendered in HTML without escaping/encoding
+    - CSRF: State-changing operations (password change, data modification) without CSRF token
+    - Command Injection: User input passed to system/exec commands
+    - Path Traversal: User input used in file paths without validation
+
+5d. Identify the EXACT vulnerable line(s):
+    - Find the line number where the vulnerability occurs
+    - Extract the vulnerable code snippet
+    - Explain WHY it's vulnerable (what's missing or wrong)
 
 STEP 6: Output the trace result with vulnerability location
-ONLY after successful verification, call final_answer() with:
+
+IMPORTANT: All string values in the final_answer MUST be SHORT (one line, under 100 chars).
+For longer explanations, use a list of bullet points or split into multiple short strings.
+NEVER write multi-line strings - they cause Python syntax errors.
+
+ONLY after successful analysis, call final_answer() with:
 {{
     'finding': {{
-        'vulnerability': <from finding['observation']>,
-        'severity': <from finding['severity']>,
-        'application': <from finding['application']>,
-        'summary': <from finding['summary']>,
-        'implication': <from finding['implication']>,
-        'recommendation': <from finding['recommendation']>
+        'vulnerability': finding['observation'],
+        'severity': finding['severity'],
+        'application': finding['application']
     }},
     'request': {{
-        'method': <from dast_request>,
-        'endpoint': <from dast_request>,
-        'host': <from dast_request>
+        'method': method,
+        'endpoint': endpoint,
+        'host': dast_request['host']
     }},
     'trace': {{
-        'routing_style': <from metadata>,
-        'routing_file': <the file you read>,
-        'route_pattern': <from trace_result>,
-        'handler_name': <from trace_result>,
-        'handler_file': <from trace_result['handler_file']>
+        'routing_style': routing_style,
+        'routing_file': 'server.ts',
+        'handler_file': trace_result['handler_file']
     }},
     'vulnerability_location': {{
-        'vulnerable_line_number': <from vuln_analysis['primary_vulnerable_line']>,
-        'vulnerable_code': <from vuln_analysis['primary_vulnerable_code']>,
-        'user_input_source': <from vuln_analysis['vulnerable_locations'][0]['user_input']>,
-        'sink_type': <from vuln_analysis['vulnerable_locations'][0]['sink_type']>,
-        'has_sanitization': <from vuln_analysis['has_sanitization']>,
-        'explanation': <from vuln_analysis['vulnerable_locations'][0]['explanation']>,
-        'total_issues_found': <from vuln_analysis['total_vulnerabilities_found']>
-    }},
-    'verification': {{
-        'is_relevant': <from trace_result['verification']>,
-        'endpoint_keywords_found': <from trace_result['verification']>,
-        'relevance_score': <from trace_result['verification']>
+        'file': trace_result['handler_file'],
+        'line_number': <integer>,
+        'vulnerable_code': '<SHORT code snippet, max 80 chars>',
+        'user_input': '<SHORT description, max 50 chars>',
+        'sink': '<SHORT description, max 50 chars>',
+        'why_vulnerable': '<SHORT explanation, max 80 chars>'
     }}
 }}
 
