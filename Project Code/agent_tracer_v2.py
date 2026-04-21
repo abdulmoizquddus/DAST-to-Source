@@ -1,11 +1,13 @@
 """
-Security Code Tracer v2 - Skill-Based Agent
-============================================
-Traces DAST findings to source code using a modular skill system.
-All analysis logic lives in /skills/ markdown files, not hardcoded in the task.
+Security Code Tracer - Agent 1
+==============================
+Traces DAST findings to source code handler files.
+Uses a modular skill system with logic in /skills/ markdown files.
 
 Usage:
     python agent_tracer_v2.py --csv findings.csv --project myapp --codebase ./src
+
+Output can be piped to agent_vuln_analyzer.py for vulnerability analysis.
 """
 
 import ast
@@ -23,7 +25,7 @@ from smolagents.models import ChatMessage, Model
 
 # Import modular tools
 from Tools import configure as configure_tools
-from Tools import tracer_tools, analyzer_tools
+from Tools import tracer_tools
 
 
 # === CONFIGURATION ===
@@ -283,60 +285,7 @@ final_answer({{
 """
 
     # =========================================================================
-    # AGENT 2: ANALYZER - Finds vulnerable code in the handler
-    # =========================================================================
-    # COMMENTED OUT FOR TESTING AGENT 1 ONLY
-    # analyzer_agent = CodeAgent(
-    #     tools=analyzer_tools,  # Imported from Tools package
-    #     model=model,
-    #     additional_authorized_imports=["json", "re"],
-    #     executor_kwargs={"timeout_seconds": 600},
-    # )
-
-    # def get_analyzer_task(tracer_result: dict) -> str:
-    #     """Generate analyzer task with tracer results."""
-    #     handler_file = tracer_result.get('handler_file', 'Unknown')
-    #     return f"""
-    # You are a vulnerability analyzer agent. Find the vulnerable code in the handler file.
-    #
-    # ## STEP 1: LOAD SKILL (DO THIS FIRST)
-    #
-    # Load the skill that guides your work:
-    # 1. analyzer_skill = read_skill('vulnerability-analyzer')
-    #
-    # Read and follow the instructions in this skill carefully.
-    #
-    # ## FINDING DETAILS (from DAST report)
-    #
-    # Vulnerability: {tracer_result.get('finding', {}).get('vulnerability', 'Unknown')}
-    # Summary: {tracer_result.get('finding', {}).get('summary', '')}
-    # Implication: {tracer_result.get('finding', {}).get('implication', '')}
-    # Recommendation: {tracer_result.get('finding', {}).get('recommendation', '')}
-    # Endpoint: {tracer_result.get('request', {}).get('endpoint', '')}
-    # Method: {tracer_result.get('request', {}).get('method', '')}
-    #
-    # ## HANDLER FILE
-    #
-    # Path: {handler_file}
-    #
-    # ## STEP 2: ANALYZE (follow vulnerability-analyzer skill)
-    #
-    # Use the approach described in the vulnerability-analyzer skill to:
-    # 1. Read the handler file
-    # 2. Understand what vulnerability to look for based on the finding details
-    # 3. Correlate the finding with actual code
-    # 4. Identify the exact vulnerable line
-    #
-    # ## OUTPUT
-    #
-    # Call final_answer() with: status, handler_file, line_number (integer), vulnerable_code (actual code from file), user_input, sink, why_vulnerable.
-    #
-    # All strings must be single line. vulnerable_code MUST exist in the file you read.
-    # Use status="partial" if vulnerability not found.
-    # """
-
-    # =========================================================================
-    # RUN PIPELINE
+    # RUN TRACER
     # =========================================================================
     try:
         print(f"--- Agent Tracer v2 Started: {datetime.now()} ---")
@@ -345,12 +294,49 @@ final_answer({{
         print(f"Codebase: {CODEBASE_PATH}")
         print("=" * 80)
 
-        # Run Agent 1: Tracer
+        # Run Agent 1: Tracer with retry on failure
         print("\n" + "=" * 80)
         print("AGENT 1: TRACER - Finding handler file...")
         print("=" * 80)
-        tracer_result = tracer_agent.run(tracer_task)
-        print(f"\nTracer Result: {tracer_result}")
+
+        max_agent_retries = 2
+        tracer_result = None
+
+        for attempt in range(max_agent_retries):
+            try:
+                tracer_result = tracer_agent.run(tracer_task)
+                print(f"\nTracer Result: {tracer_result}")
+                break  # Success, exit retry loop
+            except RuntimeError as e:
+                if "empty content" in str(e).lower() and attempt < max_agent_retries - 1:
+                    print(f"\n[AGENT RECOVERY] Empty response error, retrying ({attempt + 1}/{max_agent_retries})...")
+                    continue
+                else:
+                    print(f"\n[AGENT ERROR] {type(e).__name__}: {e}")
+                    tracer_result = {
+                        "status": "failed",
+                        "error": str(e),
+                        "finding": {},
+                        "request": {},
+                        "routing_file": "Not found",
+                        "route_definition": [],
+                        "handler_name": "Not extracted",
+                        "handler_file": "Not found"
+                    }
+                    break
+            except Exception as e:
+                print(f"\n[AGENT ERROR] {type(e).__name__}: {e}")
+                tracer_result = {
+                    "status": "failed",
+                    "error": str(e),
+                    "finding": {},
+                    "request": {},
+                    "routing_file": "Not found",
+                    "route_definition": [],
+                    "handler_name": "Not extracted",
+                    "handler_file": "Not found"
+                }
+                break
 
         # Parse tracer result
         if isinstance(tracer_result, str):
@@ -363,58 +349,21 @@ final_answer({{
                 except:
                     tracer_result = {"status": "failed", "reason": "Could not parse tracer result"}
 
-        # Check if tracer succeeded
+        # Output result
+        print("\n" + "=" * 80)
         if tracer_result.get("status") == "failed":
-            print("\n" + "=" * 80)
-            print("TRACER FAILED - Cannot proceed to analyzer")
-            print("=" * 80)
-            print(tracer_result)
+            print("TRACER FAILED")
         else:
-            # AGENT 2 COMMENTED OUT FOR TESTING
-            print("\n" + "=" * 80)
             print("TRACER COMPLETED")
-            print("=" * 80)
-            print(json.dumps(tracer_result, indent=2))
-            # # Run Agent 2: Analyzer
-            # print("\n" + "=" * 80)
-            # print("AGENT 2: ANALYZER - Finding vulnerable code...")
-            # print("=" * 80)
-            # analyzer_task = get_analyzer_task(tracer_result)
-            # analyzer_result = analyzer_agent.run(analyzer_task)
-            # print(f"\nAnalyzer Result: {analyzer_result}")
+        print("=" * 80)
+        print(json.dumps(tracer_result, indent=2))
 
-            # # Combine results for final output
-            # print("\n" + "=" * 80)
-            # print("FINAL COMBINED RESULT")
-            # print("=" * 80)
-
-            # if isinstance(analyzer_result, str):
-            #     try:
-            #         analyzer_result = ast.literal_eval(analyzer_result)
-            #     except:
-            #         try:
-            #             analyzer_result = json.loads(analyzer_result)
-            #         except:
-            #             analyzer_result = {"status": "partial", "notes": "Could not parse analyzer result"}
-
-            # final_result = {
-            #     "status": analyzer_result.get("status", "partial"),
-            #     "finding": tracer_result.get("finding", {}),
-            #     "request": tracer_result.get("request", {}),
-            #     "trace": {
-            #         "routing_file": tracer_result.get("routing_file", ""),
-            #         "handler_file": tracer_result.get("handler_file", ""),
-            #     },
-            #     "vulnerability_location": {
-            #         "file": analyzer_result.get("handler_file", ""),
-            #         "line_number": analyzer_result.get("line_number", 0),
-            #         "vulnerable_code": analyzer_result.get("vulnerable_code", ""),
-            #         "user_input": analyzer_result.get("user_input", ""),
-            #         "sink": analyzer_result.get("sink", ""),
-            #         "why_vulnerable": analyzer_result.get("why_vulnerable", ""),
-            #     }
-            # }
-            # print(json.dumps(final_result, indent=2))
+        # Save result to file for use with analyzer
+        output_file = OUTPUT_DIR / f"tracer_result_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        output_file.write_text(json.dumps(tracer_result, indent=2), encoding="utf-8")
+        print(f"\nResult saved to: {output_file}")
+        print(f"\nTo analyze, run:")
+        print(f"  python agent_vuln_analyzer.py -t {output_file} -p {PROJECT_NAME} -b {CODEBASE_PATH}")
 
     finally:
         sys.stdout = sys.__stdout__
