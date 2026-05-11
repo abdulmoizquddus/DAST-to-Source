@@ -1,0 +1,171 @@
+﻿                    
+                    
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé 17 Code Findings Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+                                                                                                                  
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\data\static\codefixes\dbSchemaChallenge_1.ts[0m
+   Γ¥»Γ¥»Γ¥▒ javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          Detected a sequelize statement that is tainted by user-input. This could lead to SQL injection if   
+          the variable is user-controlled and is not properly sanitized. In order to prevent SQL injection, it
+          is recommended to use parameterized queries or prepared statements.                                 
+          Details: https://sg.run/gjoe                                                                        
+                                                                                                              
+            5Γöå models.sequelize.query("SELECT * FROM Products WHERE ((name LIKE '%"+criteria+"%' OR
+               description LIKE '%"+criteria+"%') AND deletedAt IS NULL) ORDER BY name")           
+                                                                                                                  
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\data\static\codefixes\dbSchemaChallenge_3.ts[0m
+   Γ¥»Γ¥»Γ¥▒ javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          Detected a sequelize statement that is tainted by user-input. This could lead to SQL injection if   
+          the variable is user-controlled and is not properly sanitized. In order to prevent SQL injection, it
+          is recommended to use parameterized queries or prepared statements.                                 
+          Details: https://sg.run/gjoe                                                                        
+                                                                                                              
+           11Γöå models.sequelize.query(`SELECT * FROM Products WHERE ((name LIKE '%${criteria}%' OR
+               description LIKE '%${criteria}%') AND deletedAt IS NULL) ORDER BY name`)           
+                                                                                                                        
+  [36m[22m[24m  Test                                                                                                    
+  Codebases\juice-shop-master\juice-shop-master\data\static\codefixes\unionSqlInjectionChallenge_1.ts[0m                
+   Γ¥»Γ¥»Γ¥▒ javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          Detected a sequelize statement that is tainted by user-input. This could lead to SQL injection if   
+          the variable is user-controlled and is not properly sanitized. In order to prevent SQL injection, it
+          is recommended to use parameterized queries or prepared statements.                                 
+          Details: https://sg.run/gjoe                                                                        
+                                                                                                              
+            6Γöå models.sequelize.query(`SELECT * FROM Products WHERE ((name LIKE '%${criteria}%' OR
+               description LIKE '%${criteria}%') AND deletedAt IS NULL) ORDER BY name`)           
+                                                                                                                        
+  [36m[22m[24m  Test                                                                                                    
+  Codebases\juice-shop-master\juice-shop-master\data\static\codefixes\unionSqlInjectionChallenge_3.ts[0m                
+   Γ¥»Γ¥»Γ¥▒ javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          Detected a sequelize statement that is tainted by user-input. This could lead to SQL injection if   
+          the variable is user-controlled and is not properly sanitized. In order to prevent SQL injection, it
+          is recommended to use parameterized queries or prepared statements.                                 
+          Details: https://sg.run/gjoe                                                                        
+                                                                                                              
+           10Γöå models.sequelize.query(`SELECT * FROM Products WHERE ((name LIKE '%${criteria}%' OR
+               description LIKE '%${criteria}%') AND deletedAt IS NULL) ORDER BY name`)           
+                                                                                       
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\lib\insecurity.ts[0m
+    Γ¥»Γ¥▒ javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          A hard-coded credential was detected. It is not recommended to store credentials in source-code, as
+          this risks secrets being leaked and used by either an internal or external malicious adversary. It 
+          is recommended to use environment variables to securely provide credentials or retrieve credentials
+          from a secure vault or HSM (Hardware Security Module).                                             
+          Details: https://sg.run/4xN9                                                                       
+                                                                                                             
+           56Γöå export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h',
+               algorithm: 'RS256' })                                                                
+                                                                                          
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\routes\fileServer.ts[0m
+    Γ¥»Γ¥▒ javascript.express.security.audit.express-res-sendfile.express-res-sendfile
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          The application processes user-input, this is passed to res.sendFile which can allow an attacker to
+          arbitrarily read files on the system through path traversal. It is recommended to perform input    
+          validation in addition to canonicalizing the path. This allows you to validate the path against the
+          intended directory it should be accessing.                                                         
+          Details: https://sg.run/7DJk                                                                       
+                                                                                                             
+           28Γöå res.sendFile(path.resolve('ftp/', file))
+                                                                                         
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\routes\keyServer.ts[0m
+    Γ¥»Γ¥▒ javascript.express.security.audit.express-res-sendfile.express-res-sendfile
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          The application processes user-input, this is passed to res.sendFile which can allow an attacker to
+          arbitrarily read files on the system through path traversal. It is recommended to perform input    
+          validation in addition to canonicalizing the path. This allows you to validate the path against the
+          intended directory it should be accessing.                                                         
+          Details: https://sg.run/7DJk                                                                       
+                                                                                                             
+            9Γöå res.sendFile(path.resolve('encryptionkeys/', file))
+                                                                                             
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\routes\logfileServer.ts[0m
+    Γ¥»Γ¥▒ javascript.express.security.audit.express-res-sendfile.express-res-sendfile
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          The application processes user-input, this is passed to res.sendFile which can allow an attacker to
+          arbitrarily read files on the system through path traversal. It is recommended to perform input    
+          validation in addition to canonicalizing the path. This allows you to validate the path against the
+          intended directory it should be accessing.                                                         
+          Details: https://sg.run/7DJk                                                                       
+                                                                                                             
+            9Γöå res.sendFile(path.resolve('logs/', file))
+                                                                                     
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\routes\login.ts[0m
+   Γ¥»Γ¥»Γ¥▒ javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          Detected a sequelize statement that is tainted by user-input. This could lead to SQL injection if   
+          the variable is user-controlled and is not properly sanitized. In order to prevent SQL injection, it
+          is recommended to use parameterized queries or prepared statements.                                 
+          Details: https://sg.run/gjoe                                                                        
+                                                                                                              
+           29Γöå models.sequelize.query(`SELECT * FROM Users WHERE email = '${req.body.email || ''}' AND
+               password = '${security.hash(req.body.password || '')}' AND deletedAt IS NULL`, { model:
+               UserModel, plain: true })                                                              
+                                                                                                
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\routes\quarantineServer.ts[0m
+    Γ¥»Γ¥▒ javascript.express.security.audit.express-res-sendfile.express-res-sendfile
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          The application processes user-input, this is passed to res.sendFile which can allow an attacker to
+          arbitrarily read files on the system through path traversal. It is recommended to perform input    
+          validation in addition to canonicalizing the path. This allows you to validate the path against the
+          intended directory it should be accessing.                                                         
+          Details: https://sg.run/7DJk                                                                       
+                                                                                                             
+            9Γöå res.sendFile(path.resolve('ftp/quarantine/', file))
+                                                                                        
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\routes\redirect.ts[0m
+    Γ¥»Γ¥▒ javascript.express.security.audit.express-open-redirect.express-open-redirect
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          The application redirects to a URL specified by user-supplied input `query` that is not validated. 
+          This could redirect users to malicious locations. Consider using an allow-list approach to validate
+          URLs, or warn users they are being redirected to a third-party website.                            
+          Details: https://sg.run/EpoP                                                                       
+                                                                                                             
+           14Γöå res.redirect(toUrl)
+                                                                                      
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\routes\search.ts[0m
+   Γ¥»Γ¥»Γ¥▒ javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          Detected a sequelize statement that is tainted by user-input. This could lead to SQL injection if   
+          the variable is user-controlled and is not properly sanitized. In order to prevent SQL injection, it
+          is recommended to use parameterized queries or prepared statements.                                 
+          Details: https://sg.run/gjoe                                                                        
+                                                                                                              
+           17Γöå models.sequelize.query(`SELECT * FROM Products WHERE ((name LIKE '%${criteria}%' OR
+               description LIKE '%${criteria}%') AND deletedAt IS NULL) ORDER BY name`)           
+                                                                                           
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\routes\userProfile.ts[0m
+   Γ¥»Γ¥»Γ¥▒ javascript.lang.security.audit.code-string-concat.code-string-concat
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          Found data from an Express or Next web request flowing to `eval`. If this data is user-controllable
+          this can lead to execution of arbitrary system commands in the context of your application process.
+          Avoid `eval` whenever possible.                                                                    
+          Details: https://sg.run/96Yk                                                                       
+                                                                                                             
+           57Γöå username = eval(code)
+                                                                               
+  [36m[22m[24m  Test Codebases\juice-shop-master\juice-shop-master\server.ts[0m
+    Γ¥»Γ¥▒ javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing
+          [31m[1m[24mΓ¥░Γ¥░ Blocking Γ¥▒Γ¥▒[0m
+          Directory listing/indexing is enabled, which may lead to disclosure of sensitive directories and 
+          files. It is recommended to disable directory listing unless it is a public resource. If you need
+          directory listing, ensure that sensitive files are inaccessible when querying the resource.      
+          Details: https://sg.run/DX2G                                                                     
+                                                                                                           
+          269Γöå app.use('/ftp', serveIndexMiddleware, serveIndex('ftp', { icons: true })) // vuln-code-
+               snippet vuln-line directoryListingChallenge                                            
+            Γï«Γöå----------------------------------------
+          273Γöå app.use('/.well-known', serveIndexMiddleware, serveIndex('.well-known', { icons: true,
+               view: 'details' }))                                                                   
+            Γï«Γöå----------------------------------------
+          277Γöå app.use('/encryptionkeys', serveIndexMiddleware, serveIndex('encryptionkeys', { icons:
+               true, view: 'details' }))                                                             
+            Γï«Γöå----------------------------------------
+          281Γöå app.use('/support/logs', serveIndexMiddleware, serveIndex('logs', { icons: true, view:
+               'details' })) // vuln-code-snippet vuln-line accessLogDisclosureChallenge             
+

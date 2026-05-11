@@ -176,21 +176,26 @@ Use the approach described in the vulnerability-analyzer skill to:
 3. Correlate the finding with actual code
 4. Identify the exact vulnerable line
 
-## OUTPUT
+## STEP 3: SUBMIT RESULT
 
-Call final_answer() with:
-{{
-    "status": "success" or "partial",
-    "handler_file": "<path to handler file>",
-    "line_number": <integer line number>,
-    "vulnerable_code": "<actual code from file>",
-    "user_input": "<how user input enters>",
-    "sink": "<dangerous function/operation>",
-    "why_vulnerable": "<explanation>"
-}}
+Use submit_vulnerability() to create verified results - it automatically extracts the correct code:
 
-All strings must be single line. vulnerable_code MUST exist in the file you read.
-Use status="partial" if vulnerability not found.
+```python
+result = submit_vulnerability(
+    file_content=file_data,
+    handler_file="{handler_file}",
+    line_number=YOUR_LINE_NUMBER,
+    function_name="functionName",  # Name of the vulnerable function/class/method
+    user_input="how user input enters",
+    sink="the dangerous function",
+    why_vulnerable="explanation"
+)
+print(result)  # Check for errors
+final_answer(result)
+```
+
+The tool extracts vulnerable_code automatically from the file - you cannot override it.
+If line_number is wrong, the result will have status="partial" with an error.
 """
 
 
@@ -385,6 +390,7 @@ def main():
             },
             "vulnerability_location": {
                 "file": analyzer_result.get("handler_file", ""),
+                "function_name": analyzer_result.get("function_name", ""),
                 "line_number": analyzer_result.get("line_number", 0),
                 "vulnerable_code": analyzer_result.get("vulnerable_code", ""),
                 "user_input": analyzer_result.get("user_input", ""),

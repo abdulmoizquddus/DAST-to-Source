@@ -1,33 +1,20 @@
 Application,Observations,Tool,#,Severity,Summary,Implication,Recommendation,Fix status,Instance Details,Hosts,References,Metadata,Comment
-agentic_trace,Improper Input Validation in File Upload Functionality,Manual Testing,14,High,Improper Input Validation in File Upload Functionality,"The file upload functionality in the complaint page is vulnerable to improper input validation. The front-end enforces a restriction on file size (maximum 100 KB) and allowed file extensions (.pdf and .zip). However, these restrictions can be bypassed by manipulating the file extension and size through intercepted requests. Potential for arbitrary file uploads leading to remote code execution or further exploitation.",Implement server-side validation to enforce file size and extension restrictions.,Open,,Juice Shop,CWE-310; CVE-2010-3337,"Authenticated Required=Yes,
-URL=http://127.0.0.1:3000","POST /file-upload HTTP/1.1
+agentic_trace,Broken Access Control,Manual Testing,13,High,"The basket functionality has broken access control vulnerabilities, allowing unauthorized actions on behalf of other users.","By manipulating the request to view a basket, it was possible to access other users baskets. Using Burp Suite’s Repeater tool, the HTTP header was modified to /rest/basket/*, with * being the user ID. This allowed viewing the contents of other users' baskets.",Implement proper access control checks on both server-side and client-side. Validate user permissions for each action to ensure users can only access and modify their own resources.,Open,,Juice Shop,CWE-310; CVE-2010-3336,"Authenticated Required=Yes,
+URL=http://127.0.0.1:3000","GET /rest/basket/1 HTTP/1.1
 Host: 127.0.0.1:3000
-Content-Length: 314
 sec-ch-ua-platform: ""Windows""
 Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdGF0dXMiOiJzdWNjZXNzIiwiZGF0YSI6eyJpZCI6MjMsInVzZXJuYW1lIjoiIiwiZW1haWwiOiJ0ZXN0YWNjb3VudEB0ZXN0LmNvbSIsInBhc3N3b3JkIjoiOTI3NDU2MjAxZDhhZDg5MTg4ZjYwZmE5MDJjZWFmYjciLCJyb2xlIjoiY3VzdG9tZXIiLCJkZWx1eGVUb2tlbiI6IiIsImxhc3RMb2dpbklwIjoiIiwicHJvZmlsZUltYWdlIjoiL2Fzc2V0cy9wdWJsaWMvaW1hZ2VzL3VwbG9hZHMvZGVmYXVsdC5zdmciLCJ0b3RwU2VjcmV0IjoiIiwiaXNBY3RpdmUiOnRydWUsImNyZWF0ZWRBdCI6IjIwMjYtMDQtMTUgMTQ6MDk6MjguODU5ICswMDowMCIsInVwZGF0ZWRBdCI6IjIwMjYtMDQtMTUgMTQ6MTE6MTIuNTAxICswMDowMCIsImRlbGV0ZWRBdCI6bnVsbH0sImlhdCI6MTc3NjI2MjI5MX0.OxhmV_v6xNVggbnYT_6ywmgb3M_wqJ14W6elM-mwaYqox53rtsR3jAXMswSkySGG-BjwNefGlZJuqc7Spxn2GiOBbPtN738It3fVHhd-QpRQVufDcJB9WuplZyxuGUbbgynZplVfJPArs9Zbp-DYb05nosR599p5IECU22Gxtgg
 Accept-Language: en-US,en;q=0.9
+Accept: application/json, text/plain, */*
 sec-ch-ua: ""Not-A.Brand"";v=""24"", ""Chromium"";v=""146""
-Content-Type: multipart/form-data; boundary=----WebKitFormBoundarysIADuTXBsUgDfN7n
-sec-ch-ua-mobile: ?0
 User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36
-Accept: */*
-Origin: http://127.0.0.1:3000
+sec-ch-ua-mobile: ?0
 Sec-Fetch-Site: same-origin
 Sec-Fetch-Mode: cors
 Sec-Fetch-Dest: empty
 Referer: http://127.0.0.1:3000/
 Accept-Encoding: gzip, deflate, br
-Cookie: language=en; welcomebanner_status=dismiss; cookieconsent_status=dismiss; token=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdGF0dXMiOiJzdWNjZXNzIiwiZGF0YSI6eyJpZCI6MjMsInVzZXJuYW1lIjoiIiwiZW1haWwiOiJ0ZXN0YWNjb3VudEB0ZXN0LmNvbSIsInBhc3N3b3JkIjoiOTI3NDU2MjAxZDhhZDg5MTg4ZjYwZmE5MDJjZWFmYjciLCJyb2xlIjoiY3VzdG9tZXIiLCJkZWx1eGVUb2tlbiI6IiIsImxhc3RMb2dpbklwIjoiIiwicHJvZmlsZUltYWdlIjoiL2Fzc2V0cy9wdWJsaWMvaW1hZ2VzL3VwbG9hZHMvZGVmYXVsdC5zdmciLCJ0b3RwU2VjcmV0IjoiIiwiaXNBY3RpdmUiOnRydWUsImNyZWF0ZWRBdCI6IjIwMjYtMDQtMTUgMTQ6MDk6MjguODU5ICswMDowMCIsInVwZGF0ZWRBdCI6IjIwMjYtMDQtMTUgMTQ6MTE6MTIuNTAxICswMDowMCIsImRlbGV0ZWRBdCI6bnVsbH0sImlhdCI6MTc3NjI2MjI5MX0.OxhmV_v6xNVggbnYT_6ywmgb3M_wqJ14W6elM-mwaYqox53rtsR3jAXMswSkySGG-BjwNefGlZJuqc7Spxn2GiOBbPtN738It3fVHhd-QpRQVufDcJB9WuplZyxuGUbbgynZplVfJPArs9Zbp-DYb05nosR599p5IECU22Gxtgg; continueCode=PVgMZE4p6L8NXYxJwoQ2vqjnG7lSRRhbRt790Ka3O71brWD5yzRBemkPl9VX
+Cookie: language=en; welcomebanner_status=dismiss; cookieconsent_status=dismiss; continueCode=2PaW3mD5oBa7Mp6PLlyrQKw2zd52S77hJeGORx1Nkeb49VvJZq8gjnEXYZr3; token=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdGF0dXMiOiJzdWNjZXNzIiwiZGF0YSI6eyJpZCI6MjMsInVzZXJuYW1lIjoiIiwiZW1haWwiOiJ0ZXN0YWNjb3VudEB0ZXN0LmNvbSIsInBhc3N3b3JkIjoiOTI3NDU2MjAxZDhhZDg5MTg4ZjYwZmE5MDJjZWFmYjciLCJyb2xlIjoiY3VzdG9tZXIiLCJkZWx1eGVUb2tlbiI6IiIsImxhc3RMb2dpbklwIjoiIiwicHJvZmlsZUltYWdlIjoiL2Fzc2V0cy9wdWJsaWMvaW1hZ2VzL3VwbG9hZHMvZGVmYXVsdC5zdmciLCJ0b3RwU2VjcmV0IjoiIiwiaXNBY3RpdmUiOnRydWUsImNyZWF0ZWRBdCI6IjIwMjYtMDQtMTUgMTQ6MDk6MjguODU5ICswMDowMCIsInVwZGF0ZWRBdCI6IjIwMjYtMDQtMTUgMTQ6MTE6MTIuNTAxICswMDowMCIsImRlbGV0ZWRBdCI6bnVsbH0sImlhdCI6MTc3NjI2MjI5MX0.OxhmV_v6xNVggbnYT_6ywmgb3M_wqJ14W6elM-mwaYqox53rtsR3jAXMswSkySGG-BjwNefGlZJuqc7Spxn2GiOBbPtN738It3fVHhd-QpRQVufDcJB9WuplZyxuGUbbgynZplVfJPArs9Zbp-DYb05nosR599p5IECU22Gxtgg
+If-None-Match: W/""3fc-7oQ7tRbEjJdQn60rR1Z9Li3mv5o""
 Connection: keep-alive
-
-------WebKitFormBoundarysIADuTXBsUgDfN7n
-Content-Disposition: form-data; name=""file""; filename=""myscript.sh""
-Content-Type: application/x-zip-compressed
-
-#!/bin/bash
-# Display the current user
-whoami
-
-# Ping a website 4 times (e.g., google.com)
-ping -c 4 google.com
-------WebKitFormBoundarysIADuTXBsUgDfN7n--"
+"
