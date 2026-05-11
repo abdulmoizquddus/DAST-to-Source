@@ -302,16 +302,18 @@ class SubmitVulnerabilityTool(BaseTool):
 # AGENT IMPLEMENTATION (Tool-calling approach)
 # =============================================================================
 
-SYSTEM_PROMPT = """You are a security vulnerability analyzer agent. Your task is to find vulnerable code in a handler file based on DAST findings.
+SYSTEM_PROMPT = """You are a security vulnerability analyzer agent. Your task is to find the vulnerable code based on DAST findings.
 
 Important guidelines:
 1. First read the skill using read_skill('vulnerability-analyzer') to understand the analysis approach
-2. Read the handler file using read_code_file
-3. Search for relevant code patterns using search_in_file
-4. Use get_lines_around to examine context around potential vulnerable lines
-5. Submit your finding using submit_vulnerability - it will extract the exact code automatically
+2. You may be given multiple handler files - use the finding details to decide which file most likely contains the vulnerability
+3. Read the chosen handler file using read_code_file
+4. Search for relevant code patterns using search_in_file
+5. Use get_lines_around to examine context around potential vulnerable lines
+6. If the vulnerability is not in the first file you check, try another file
+7. Submit your finding using submit_vulnerability once you locate the vulnerable code
 
-When you have found the vulnerability and submitted it, respond with the JSON result from submit_vulnerability as your final answer."""
+You must find and submit exactly ONE vulnerability location. Stop after submitting."""
 
 
 def run_agent(llm, tools, task: str, max_iterations: int = 10) -> dict:
@@ -398,10 +400,16 @@ def run_agent(llm, tools, task: str, max_iterations: int = 10) -> dict:
 # =============================================================================
 # ANALYZER TASK GENERATOR
 # =============================================================================
-def get_analyzer_task(tracer_result: dict) -> str:
-    """Generate analyzer task with tracer results."""
-    handler_file = tracer_result.get('handler_file', 'Unknown')
-    return f"""Analyze the handler file to find the vulnerable code.
+def get_analyzer_task(tracer_result: dict, handler_files: list, handler_names: list) -> str:
+    """Generate analyzer task with all handler files for the agent to choose from."""
+    # Build handler files list for the prompt
+    handlers_info = []
+    for idx, hf in enumerate(handler_files):
+        name = handler_names[idx] if idx < len(handler_names) else "Unknown"
+        handlers_info.append(f"  {idx + 1}. {hf} (handler: {name})")
+    handlers_list = "\n".join(handlers_info)
+
+    return f"""Analyze the handler files to find the vulnerable code.
 
 ## FINDING DETAILS (from DAST report)
 
@@ -412,21 +420,55 @@ Recommendation: {tracer_result.get('finding', {}).get('recommendation', '')}
 Endpoint: {tracer_result.get('request', {}).get('endpoint', '')}
 Method: {tracer_result.get('request', {}).get('method', '')}
 
-## HANDLER FILE
+## HANDLER FILES (in execution order)
 
-Path: {handler_file}
 Routing File: {tracer_result.get('routing_file', 'Unknown')}
-Handler Name: {tracer_result.get('handler_name', 'Unknown')}
 Route Definition: {tracer_result.get('route_definition', [])}
+
+Available handler files:
+{handlers_list}
 
 ## INSTRUCTIONS
 
 1. First, read the 'vulnerability-analyzer' skill to understand the analysis methodology
-2. Read the handler file at: {handler_file}
-3. Based on the finding details, identify the vulnerable code
-4. Use submit_vulnerability to report your finding with the exact line number
+2. Based on the finding details above (vulnerability type, summary, implication, recommendation), decide which handler file is most likely to contain the vulnerable code
+3. Read that handler file using read_code_file
+4. Search for vulnerable code patterns using search_in_file
+5. Use get_lines_around to examine context around potential vulnerable lines
+6. If you don't find the vulnerability in the first file, try the next most likely file
+7. Once you find the vulnerability, use submit_vulnerability to report your finding
 
-The handler file path is: {handler_file}"""
+The vulnerability is in ONE of these files. Analyze the finding details to determine which file to check first."""
+
+
+def get_handler_files_from_tracer(tracer_result: dict) -> list:
+    """Extract handler files from tracer result, supporting both old and new formats."""
+    # New format: handler_files as a list
+    handler_files = tracer_result.get('handler_files', [])
+    if handler_files and isinstance(handler_files, list):
+        return handler_files
+
+    # Old format: single handler_file
+    handler_file = tracer_result.get('handler_file')
+    if handler_file and handler_file != "Not found":
+        return [handler_file]
+
+    return []
+
+
+def get_handler_names_from_tracer(tracer_result: dict) -> list:
+    """Extract handler names from tracer result, supporting both old and new formats."""
+    # New format: handler_names as a list
+    handler_names = tracer_result.get('handler_names', [])
+    if handler_names and isinstance(handler_names, list):
+        return handler_names
+
+    # Old format: single handler_name
+    handler_name = tracer_result.get('handler_name')
+    if handler_name and handler_name != "Not extracted":
+        return [handler_name]
+
+    return []
 
 
 # =============================================================================
@@ -509,11 +551,16 @@ def main():
         print(json.dumps(tracer_result, indent=2))
         sys.exit(1)
 
-    handler_file = tracer_result.get("handler_file")
-    if not handler_file or handler_file == "Not found":
-        print("Error: No handler file in tracer result, cannot analyze")
+    # Get handler files (supports both single and multiple)
+    handler_files = get_handler_files_from_tracer(tracer_result)
+    handler_names = get_handler_names_from_tracer(tracer_result)
+
+    if not handler_files:
+        print("Error: No handler files in tracer result, cannot analyze")
         print(json.dumps(tracer_result, indent=2))
         sys.exit(1)
+
+    print(f"Found {len(handler_files)} handler file(s) to analyze")
 
     # Configure the tools with runtime paths
     configure_tools(
@@ -532,7 +579,8 @@ def main():
         print(f"--- LangChain Vulnerability Analyzer Started: {datetime.now()} ---")
         print(f"Project: {PROJECT_NAME}")
         print(f"Codebase: {CODEBASE_PATH}")
-        print(f"Handler File: {handler_file}")
+        print(f"Handler Files: {handler_files}")
+        print(f"Handler Names: {handler_names}")
         print(f"Vulnerability: {tracer_result.get('finding', {}).get('vulnerability', 'Unknown')}")
         print("=" * 80)
 
@@ -562,15 +610,18 @@ def main():
             SubmitVulnerabilityTool(),
         ]
 
-        # Run the agent
+        # Run the agent with all handler files - let it decide which to analyze
         print("\n" + "=" * 80)
-        print("LANGCHAIN AGENT: Analyzing vulnerable code...")
+        print(f"ANALYZING {len(handler_files)} HANDLER FILE(S)")
+        for idx, hf in enumerate(handler_files):
+            hn = handler_names[idx] if idx < len(handler_names) else "Unknown"
+            print(f"  {idx + 1}. {hf} (handler: {hn})")
         print("=" * 80)
 
-        analyzer_task = get_analyzer_task(tracer_result)
+        analyzer_task = get_analyzer_task(tracer_result, handler_files, handler_names)
 
         try:
-            analyzer_result = run_agent(llm, tools, analyzer_task, max_iterations=10)
+            analyzer_result = run_agent(llm, tools, analyzer_task, max_iterations=15)
             print(f"\nAgent Result: {json.dumps(analyzer_result, indent=2)}")
 
         except Exception as e:
@@ -580,13 +631,10 @@ def main():
             analyzer_result = {
                 "status": "partial",
                 "error": str(e),
-                "handler_file": handler_file,
-                "line_number": 0,
-                "vulnerable_code": "",
-                "user_input": "",
-                "sink": "",
-                "why_vulnerable": "Analysis failed due to error"
             }
+
+        # Determine status
+        overall_status = analyzer_result.get("status", "partial")
 
         # Combine results for final output
         print("\n" + "=" * 80)
@@ -594,13 +642,13 @@ def main():
         print("=" * 80)
 
         final_result = {
-            "status": analyzer_result.get("status", "partial"),
+            "status": overall_status,
             "finding": tracer_result.get("finding", {}),
             "request": tracer_result.get("request", {}),
             "trace": {
                 "routing_file": tracer_result.get("routing_file", ""),
-                "handler_file": tracer_result.get("handler_file", ""),
-                "handler_name": tracer_result.get("handler_name", ""),
+                "handler_files": handler_files,
+                "handler_names": handler_names,
                 "route_definition": tracer_result.get("route_definition", []),
             },
             "vulnerability_location": {
@@ -611,7 +659,7 @@ def main():
                 "user_input": analyzer_result.get("user_input", ""),
                 "sink": analyzer_result.get("sink", ""),
                 "why_vulnerable": analyzer_result.get("why_vulnerable", ""),
-            }
+            },
         }
         print(json.dumps(final_result, indent=2))
 

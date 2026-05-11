@@ -698,6 +698,17 @@ PROJECT_NAME = '{PROJECT_NAME}'
 
         try:
             tracer_result = run_agent(llm, tools, tracer_task, max_iterations=15)
+
+            # Deduplicate handler_files while preserving order
+            if 'handler_files' in tracer_result and isinstance(tracer_result['handler_files'], list):
+                seen = set()
+                unique_files = []
+                for f in tracer_result['handler_files']:
+                    if f not in seen:
+                        seen.add(f)
+                        unique_files.append(f)
+                tracer_result['handler_files'] = unique_files
+
             print(f"\nTracer Result: {json.dumps(tracer_result, indent=2)}")
 
         except Exception as e:
