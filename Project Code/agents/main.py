@@ -1,13 +1,13 @@
 """
-Security Analysis Orchestrator
-==============================
-Orchestrates the full security analysis pipeline:
+Security Analysis Pipeline Runner
+==================================
+Runs the full security analysis pipeline:
 Parser -> Tracer -> Analyzer -> Validator
 
 Usage:
-    python agent_orchestrator.py -b ./codebase -p project -c findings.csv
-    python agent_orchestrator.py -b ./codebase -p project -c findings.csv --skip-parser
-    python agent_orchestrator.py -b ./codebase -p project -c findings.csv --skip-validator
+    python main.py -b ./codebase -p project -c findings.csv
+    python main.py -b ./codebase -p project -c findings.csv --skip-parser
+    python main.py -b ./codebase -p project -c findings.csv --skip-validator
 """
 
 import argparse
@@ -36,21 +36,21 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 def parse_args():
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
-        description="Security Analysis Orchestrator - Runs full pipeline",
+        description="Security Analysis Pipeline Runner",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
   # Full pipeline
-  python agent_orchestrator.py -b ./src -p myapp -c findings.csv
+  python main.py -b ./src -p myapp -c findings.csv
 
   # Skip parser (if already parsed)
-  python agent_orchestrator.py -b ./src -p myapp -c findings.csv --skip-parser
+  python main.py -b ./src -p myapp -c findings.csv --skip-parser
 
   # Skip validator (if no live app available)
-  python agent_orchestrator.py -b ./src -p myapp -c findings.csv --skip-validator
+  python main.py -b ./src -p myapp -c findings.csv --skip-validator
 
   # Force re-parse existing project
-  python agent_orchestrator.py -b ./src -p myapp -c findings.csv --force
+  python main.py -b ./src -p myapp -c findings.csv --force
         """,
     )
     parser.add_argument(
