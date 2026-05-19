@@ -24,7 +24,7 @@ DB_DIR = BASE_DIR / "database"
 QUERY_SCRIPT = DB_DIR / "query_ast_database.py"
 SKILLS_DIR = BASE_DIR / "skills"
 
-# Add parent directory to path for Tools imports
+# Add parent directory to path for tools imports
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
@@ -37,8 +37,8 @@ from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
 from pydantic import BaseModel, Field
 
 # Import tool configuration
-from Tools import configure as configure_tools
-from Tools import config as tools_config
+from tools import configure as configure_tools
+from tools import config as tools_config
 
 PROFILE_NAME = "cybersec-sandbox-admin"
 MODEL_ID = "eu.anthropic.claude-opus-4-5-20251101-v1:0"
@@ -51,7 +51,7 @@ CODEBASE_PATH: Path = None
 
 # === OUTPUT LOGGING ===
 os.environ["FORCE_COLOR"] = "1"
-OUTPUT_DIR = BASE_DIR / "Filebase"
+OUTPUT_DIR = BASE_DIR / "filebase"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE = OUTPUT_DIR / f"langchain_analyzer_run_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
 
@@ -508,7 +508,7 @@ Examples:
     return parser.parse_args()
 
 
-def load_tracer_result(source: str) -> dict:
+def load_tracer_result_from_file(source: str) -> dict:
     """Load tracer result from file or stdin."""
     if source == "-":
         content = sys.stdin.read()
@@ -529,41 +529,39 @@ def load_tracer_result(source: str) -> dict:
             sys.exit(1)
 
 
-def main():
+def run(tracer_result: dict, project: str, codebase: Path) -> dict:
+    """
+    Core analyzer logic. Can be called programmatically by orchestrator.
+
+    Args:
+        tracer_result: Result dict from tracer agent (or loaded from file)
+        project: Project name (must match a project in the AST database)
+        codebase: Path to the project codebase directory
+
+    Returns:
+        dict with analysis results including vulnerability location
+    """
     global PROJECT_NAME, CODEBASE_PATH
 
-    args = parse_args()
-
-    PROJECT_NAME = args.project
-    CODEBASE_PATH = Path(args.codebase).resolve()
+    PROJECT_NAME = project
+    CODEBASE_PATH = codebase.resolve()
 
     if not CODEBASE_PATH.exists():
-        print(f"Error: Codebase path not found: {CODEBASE_PATH}")
-        sys.exit(1)
+        return {"status": "failed", "error": f"Codebase path not found: {CODEBASE_PATH}"}
 
     if not SKILLS_DIR.exists():
-        print(f"Error: Skills directory not found: {SKILLS_DIR}")
-        sys.exit(1)
-
-    # Load tracer result
-    tracer_result = load_tracer_result(args.tracer_result)
+        return {"status": "failed", "error": f"Skills directory not found: {SKILLS_DIR}"}
 
     # Validate tracer result
     if tracer_result.get("status") == "failed":
-        print("Error: Tracer result indicates failure, cannot analyze")
-        print(json.dumps(tracer_result, indent=2))
-        sys.exit(1)
+        return {"status": "failed", "error": "Tracer result indicates failure", "tracer_result": tracer_result}
 
     # Get handler files (supports both single and multiple)
     handler_files = get_handler_files_from_tracer(tracer_result)
     handler_names = get_handler_names_from_tracer(tracer_result)
 
     if not handler_files:
-        print("Error: No handler files in tracer result, cannot analyze")
-        print(json.dumps(tracer_result, indent=2))
-        sys.exit(1)
-
-    print(f"Found {len(handler_files)} handler file(s) to analyze")
+        return {"status": "failed", "error": "No handler files in tracer result", "tracer_result": tracer_result}
 
     # Configure the tools with runtime paths
     configure_tools(
@@ -671,9 +669,27 @@ def main():
         output_file.write_text(json.dumps(final_result, indent=2), encoding="utf-8")
         print(f"\nResult saved to: {output_file}")
 
+        return final_result
+
     finally:
         sys.stdout = sys.__stdout__
         logger.log_file.close()
+
+
+def main():
+    """CLI entry point - parses args and calls run()"""
+    args = parse_args()
+
+    # Load tracer result from file
+    tracer_result = load_tracer_result_from_file(args.tracer_result)
+
+    result = run(
+        tracer_result=tracer_result,
+        project=args.project,
+        codebase=Path(args.codebase),
+    )
+
+    return result
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ DB_DIR = BASE_DIR / "database"
 QUERY_SCRIPT = DB_DIR / "query_ast_database.py"
 SKILLS_DIR = BASE_DIR / "skills"
 
-# Add parent directory to path for Tools imports
+# Add parent directory to path for tools imports
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
@@ -47,7 +47,7 @@ CODEBASE_PATH: Path = None
 
 # === OUTPUT LOGGING ===
 os.environ["FORCE_COLOR"] = "1"
-OUTPUT_DIR = BASE_DIR / "Filebase"
+OUTPUT_DIR = BASE_DIR / "filebase"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE = OUTPUT_DIR / f"langchain_tracer_run_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
 
@@ -129,8 +129,8 @@ class ExtractDastFindingDetailsTool(BaseTool):
     args_schema: Type[BaseModel] = ExtractDastFindingDetailsInput
 
     def _run(self, finding_index: int = 0) -> str:
-        from Tools.dast_tools import read_findings_from_csv, extract_dast_request
-        from Tools import config
+        from tools.dast_tools import read_findings_from_csv, extract_dast_request
+        from tools import config
         config.CSV_FILE = CSV_FILE
 
         findings = read_findings_from_csv()
@@ -164,14 +164,14 @@ class SearchRouteInProjectTool(BaseTool):
     args_schema: Type[BaseModel] = SearchRouteInProjectInput
 
     def _run(self, project_name: str, endpoint: str, method: str) -> str:
-        from Tools import config
+        from tools import config
         config.CODEBASE_PATH = CODEBASE_PATH
         config.DB_DIR = DB_DIR
         config.QUERY_SCRIPT = QUERY_SCRIPT
 
-        from Tools.ast_tools import get_project_metadata
-        from Tools.file_tools import read_code_file
-        from Tools.route_tools import find_route_in_file, detect_routing_style
+        from tools.ast_tools import get_project_metadata
+        from tools.file_tools import read_code_file
+        from tools.route_tools import find_route_in_file, detect_routing_style
 
         metadata = get_project_metadata(project_name)
         routing_files = metadata.get('routing_files', [])
@@ -250,13 +250,13 @@ class LocateHandlerFileTool(BaseTool):
     args_schema: Type[BaseModel] = LocateHandlerFileInput
 
     def _run(self, handler_name: str, project_name: str, routing_file_content: str = "", routing_style: str = "") -> str:
-        from Tools import config
+        from tools import config
         config.CODEBASE_PATH = CODEBASE_PATH
         config.DB_DIR = DB_DIR
         config.QUERY_SCRIPT = QUERY_SCRIPT
 
-        from Tools.ast_tools import find_definition, get_project_metadata
-        from Tools.route_tools import extract_handler_file_from_imports
+        from tools.ast_tools import find_definition, get_project_metadata
+        from tools.route_tools import extract_handler_file_from_imports
 
         if isinstance(routing_file_content, dict):
             routing_file_content = routing_file_content.get('content', '')
@@ -317,11 +317,11 @@ class GetProjectMetadataTool(BaseTool):
     args_schema: Type[BaseModel] = GetProjectMetadataInput
 
     def _run(self, project_name: str) -> str:
-        from Tools import config
+        from tools import config
         config.DB_DIR = DB_DIR
         config.QUERY_SCRIPT = QUERY_SCRIPT
 
-        from Tools.ast_tools import get_project_metadata
+        from tools.ast_tools import get_project_metadata
         result = get_project_metadata(project_name)
         return json.dumps(result)
 
@@ -338,10 +338,10 @@ class ReadCodeFileTool(BaseTool):
     args_schema: Type[BaseModel] = ReadCodeFileInput
 
     def _run(self, file_path: str, max_lines: int = 500, offset: int = 0) -> str:
-        from Tools import config
+        from tools import config
         config.CODEBASE_PATH = CODEBASE_PATH
 
-        from Tools.file_tools import read_code_file
+        from tools.file_tools import read_code_file
         result = read_code_file(file_path, max_lines, offset)
         return json.dumps(result)
 
@@ -359,7 +359,7 @@ class FindRouteInFileTool(BaseTool):
     args_schema: Type[BaseModel] = FindRouteInFileInput
 
     def _run(self, file_content: str, endpoint: str, method: str, routing_style: str = "") -> str:
-        from Tools.route_tools import find_route_in_file
+        from tools.route_tools import find_route_in_file
         result = find_route_in_file(file_content, endpoint, method, routing_style or None)
         return json.dumps(result)
 
@@ -376,11 +376,11 @@ class FindDefinitionTool(BaseTool):
     args_schema: Type[BaseModel] = FindDefinitionInput
 
     def _run(self, name: str, project_name: str, node_type: str = "") -> str:
-        from Tools import config
+        from tools import config
         config.DB_DIR = DB_DIR
         config.QUERY_SCRIPT = QUERY_SCRIPT
 
-        from Tools.ast_tools import find_definition
+        from tools.ast_tools import find_definition
         result = find_definition(name, project_name, node_type or "")
         return json.dumps(result)
 
@@ -397,7 +397,7 @@ class ExtractHandlerFileFromImportsTool(BaseTool):
     args_schema: Type[BaseModel] = ExtractHandlerFileFromImportsInput
 
     def _run(self, file_content: str, handler_name: str, routing_style: str = "") -> str:
-        from Tools.route_tools import extract_handler_file_from_imports
+        from tools.route_tools import extract_handler_file_from_imports
         result = extract_handler_file_from_imports(file_content, handler_name, routing_style or None)
         return json.dumps(result)
 
@@ -589,26 +589,32 @@ Examples:
     return parser.parse_args()
 
 
-def main():
+def run(csv_file: Path, project: str, codebase: Path) -> dict:
+    """
+    Core tracer logic. Can be called programmatically by orchestrator.
+
+    Args:
+        csv_file: Path to CSV file containing DAST findings
+        project: Project name (must match a project in the AST database)
+        codebase: Path to the project codebase directory
+
+    Returns:
+        dict with tracer results including handler files
+    """
     global CSV_FILE, PROJECT_NAME, CODEBASE_PATH
 
-    args = parse_args()
-
-    CSV_FILE = Path(args.csv).resolve()
-    PROJECT_NAME = args.project
-    CODEBASE_PATH = Path(args.codebase).resolve()
+    CSV_FILE = csv_file.resolve()
+    PROJECT_NAME = project
+    CODEBASE_PATH = codebase.resolve()
 
     if not CSV_FILE.exists():
-        print(f"Error: CSV file not found: {CSV_FILE}")
-        sys.exit(1)
+        return {"status": "failed", "error": f"CSV file not found: {CSV_FILE}"}
 
     if not CODEBASE_PATH.exists():
-        print(f"Error: Codebase path not found: {CODEBASE_PATH}")
-        sys.exit(1)
+        return {"status": "failed", "error": f"Codebase path not found: {CODEBASE_PATH}"}
 
     if not SKILLS_DIR.exists():
-        print(f"Error: Skills directory not found: {SKILLS_DIR}")
-        sys.exit(1)
+        return {"status": "failed", "error": f"Skills directory not found: {SKILLS_DIR}"}
 
     logger = OutputLogger(LOG_FILE)
     sys.stdout = logger
@@ -740,12 +746,25 @@ PROJECT_NAME = '{PROJECT_NAME}'
         output_file = OUTPUT_DIR / f"tracer_result_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
         output_file.write_text(json.dumps(tracer_result, indent=2), encoding="utf-8")
         print(f"\nResult saved to: {output_file}")
-        print(f"\nTo analyze, run:")
-        print(f"  python agent_vuln_analyzer.py -t {output_file} -p {PROJECT_NAME} -b {CODEBASE_PATH}")
+
+        return tracer_result
 
     finally:
         sys.stdout = sys.__stdout__
         logger.log_file.close()
+
+
+def main():
+    """CLI entry point - parses args and calls run()"""
+    args = parse_args()
+
+    result = run(
+        csv_file=Path(args.csv),
+        project=args.project,
+        codebase=Path(args.codebase),
+    )
+
+    return result
 
 
 if __name__ == "__main__":

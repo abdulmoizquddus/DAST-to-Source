@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 # === CONFIGURATION ===
 BASE_DIR = Path(__file__).resolve().parent.parent  # Go up one level from agents/
-PARSER_SCRIPT = BASE_DIR / "Tools" / "multi_language_ast_parser.py"
+PARSER_SCRIPT = BASE_DIR / "tools" / "multi_language_ast_parser.py"
 DB_DIR = BASE_DIR / "database"
 DB_ENV_PATH = DB_DIR / ".env"
 
@@ -39,7 +39,7 @@ REGION = "eu-west-1"
 
 # === OUTPUT LOGGING ===
 os.environ["FORCE_COLOR"] = "1"
-OUTPUT_DIR = BASE_DIR / "Filebase"
+OUTPUT_DIR = BASE_DIR / "filebase"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE = OUTPUT_DIR / f"langchain_parser_run_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
 
@@ -511,11 +511,20 @@ Examples:
     return parser.parse_args()
 
 
-def main():
-    args = parse_args()
+def run(codebase: Path, project: str, force: bool = False) -> dict:
+    """
+    Core parser logic. Can be called programmatically by orchestrator.
 
-    source_code_path = args.codebase
-    project_name = args.project
+    Args:
+        codebase: Path to the source codebase to parse
+        project: Project name to register in the database
+        force: If True, replace existing project data
+
+    Returns:
+        dict with parsing results and status
+    """
+    source_code_path = str(codebase.resolve())
+    project_name = project
     ast_output_file = str(OUTPUT_DIR / f"ast_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
 
     logger = OutputLogger(LOG_FILE)
@@ -545,7 +554,7 @@ def main():
         )
 
         import_tool = ImportAstTodatabaseTool()
-        import_tool.force_override = args.force
+        import_tool.force_override = force
 
         tools = [
             ListDirTool(),
@@ -618,9 +627,24 @@ Steps:
 
         print(f"\n--- Done: {datetime.now()} ---")
 
+        return result
+
     finally:
         sys.stdout = sys.__stdout__
         logger.log_file.close()
+
+
+def main():
+    """CLI entry point - parses args and calls run()"""
+    args = parse_args()
+
+    result = run(
+        codebase=Path(args.codebase),
+        project=args.project,
+        force=args.force,
+    )
+
+    return result
 
 
 if __name__ == "__main__":

@@ -42,7 +42,7 @@ REGION = "eu-west-1"
 
 # === OUTPUT LOGGING ===
 os.environ["FORCE_COLOR"] = "1"
-OUTPUT_DIR = BASE_DIR / "Filebase"
+OUTPUT_DIR = BASE_DIR / "filebase"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE = OUTPUT_DIR / f"langchain_validator_run_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
 
@@ -836,7 +836,7 @@ Examples:
     return parser.parse_args()
 
 
-def load_analyzer_result(source: str) -> dict:
+def load_analyzer_result_from_file(source: str) -> dict:
     """Load analyzer result from file or stdin."""
     if source == "-":
         content = sys.stdin.read()
@@ -854,22 +854,25 @@ def load_analyzer_result(source: str) -> dict:
         sys.exit(1)
 
 
-def main():
+def run(analyzer_result: dict, csv_file: Path) -> dict:
+    """
+    Core validator logic. Can be called programmatically by orchestrator.
+
+    Args:
+        analyzer_result: Result dict from analyzer agent (or loaded from file)
+        csv_file: Path to findings.csv with raw HTTP requests
+
+    Returns:
+        dict with validation results (TRUE_POSITIVE/FALSE_POSITIVE/INCONCLUSIVE)
+    """
     global CSV_FILE_PATH
 
-    args = parse_args()
-
-    CSV_FILE_PATH = Path(args.csv).resolve()
+    CSV_FILE_PATH = csv_file.resolve()
     if not CSV_FILE_PATH.exists():
-        print(f"Error: CSV file not found: {CSV_FILE_PATH}")
-        sys.exit(1)
-
-    analyzer_result = load_analyzer_result(args.analyzer_result)
+        return {"status": "failed", "error": f"CSV file not found: {CSV_FILE_PATH}"}
 
     if analyzer_result.get("status") == "failed":
-        print("Error: Analyzer result indicates failure, cannot validate")
-        print(json.dumps(analyzer_result, indent=2))
-        sys.exit(1)
+        return {"status": "failed", "error": "Analyzer result indicates failure", "analyzer_result": analyzer_result}
 
     logger = OutputLogger(LOG_FILE)
     sys.stdout = logger
@@ -958,9 +961,26 @@ def main():
         output_file.write_text(json.dumps(final_result, indent=2), encoding="utf-8")
         print(f"\nResult saved to: {output_file}")
 
+        return final_result
+
     finally:
         sys.stdout = sys.__stdout__
         logger.log_file.close()
+
+
+def main():
+    """CLI entry point - parses args and calls run()"""
+    args = parse_args()
+
+    # Load analyzer result from file
+    analyzer_result = load_analyzer_result_from_file(args.analyzer_result)
+
+    result = run(
+        analyzer_result=analyzer_result,
+        csv_file=Path(args.csv),
+    )
+
+    return result
 
 
 if __name__ == "__main__":
