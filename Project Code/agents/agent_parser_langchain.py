@@ -32,9 +32,14 @@ PARSER_SCRIPT = BASE_DIR / "tools" / "multi_language_ast_parser.py"
 DB_DIR = BASE_DIR / "database"
 DB_ENV_PATH = DB_DIR / ".env"
 
-PROFILE_NAME = "cybersec-sandbox-admin"
-MODEL_ID = "eu.anthropic.claude-opus-4-5-20251101-v1:0"
-REGION = "eu-west-1"
+# Import centralized config
+from agents.config import (
+    AWS_PROFILE as PROFILE_NAME,
+    AWS_REGION as REGION,
+    BEDROCK_MODEL_ID as MODEL_ID,
+    BEDROCK_READ_TIMEOUT,
+    BEDROCK_CONNECT_TIMEOUT,
+)
 
 
 # === OUTPUT LOGGING ===
@@ -428,20 +433,36 @@ def run_agent(llm, tools, task: str, max_iterations: int = 20) -> dict:
     ]
 
     final_result = None
+    total_input_tokens = 0
+    total_output_tokens = 0
 
     for iteration in range(max_iterations):
         print(f"\n--- Iteration {iteration + 1} ---")
 
         response = llm_with_tools.invoke(messages)
+
+        # Track token usage (check both new and old LangChain formats)
+        if hasattr(response, 'usage_metadata') and response.usage_metadata:
+            total_input_tokens += response.usage_metadata.get('input_tokens', 0)
+            total_output_tokens += response.usage_metadata.get('output_tokens', 0)
+        elif hasattr(response, 'response_metadata') and response.response_metadata:
+            usage = response.response_metadata.get('usage', {})
+            total_input_tokens += usage.get('input_tokens', 0)
+            total_output_tokens += usage.get('output_tokens', 0)
         content_preview = response.content[:500] if response.content else '[No text content]'
         print(f"Assistant: {content_preview}...")
 
         if not response.tool_calls:
             print("\n[Agent finished - no more tool calls]")
+            print(f"[Token Usage] Input: {total_input_tokens}, Output: {total_output_tokens}")
             return {
                 "status": "complete",
                 "final_message": response.content,
-                "result": final_result
+                "result": final_result,
+                "token_usage": {
+                    "input_tokens": total_input_tokens,
+                    "output_tokens": total_output_tokens,
+                }
             }
 
         messages.append(response)
@@ -473,7 +494,16 @@ def run_agent(llm, tools, task: str, max_iterations: int = 20) -> dict:
             messages.append(ToolMessage(content=result, tool_call_id=tool_id))
 
     print(f"\n[Agent reached max iterations ({max_iterations})]")
-    return {"status": "partial", "notes": f"Reached max iterations ({max_iterations})", "result": final_result}
+    print(f"[Token Usage] Input: {total_input_tokens}, Output: {total_output_tokens}")
+    return {
+        "status": "partial",
+        "notes": f"Reached max iterations ({max_iterations})",
+        "result": final_result,
+        "token_usage": {
+            "input_tokens": total_input_tokens,
+            "output_tokens": total_output_tokens,
+        }
+    }
 
 
 # =============================================================================
@@ -618,6 +648,7 @@ Steps:
             result = {
                 "status": "error",
                 "error": str(e),
+                "token_usage": {"input_tokens": 0, "output_tokens": 0},
             }
 
         print("\n" + "=" * 80)

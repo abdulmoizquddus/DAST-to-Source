@@ -40,9 +40,14 @@ from pydantic import BaseModel, Field
 from tools import configure as configure_tools
 from tools import config as tools_config
 
-PROFILE_NAME = "cybersec-sandbox-admin"
-MODEL_ID = "eu.anthropic.claude-opus-4-5-20251101-v1:0"
-REGION = "eu-west-1"
+# Import centralized config
+from agents.config import (
+    AWS_PROFILE as PROFILE_NAME,
+    AWS_REGION as REGION,
+    BEDROCK_MODEL_ID as MODEL_ID,
+    BEDROCK_READ_TIMEOUT,
+    BEDROCK_CONNECT_TIMEOUT,
+)
 
 # Runtime configuration (set via CLI args)
 PROJECT_NAME: str = None
@@ -333,11 +338,23 @@ def run_agent(llm, tools, task: str, max_iterations: int = 10) -> dict:
         {"role": "user", "content": task}
     ]
 
+    total_input_tokens = 0
+    total_output_tokens = 0
+
     for iteration in range(max_iterations):
         print(f"\n--- Iteration {iteration + 1} ---")
 
         # Get LLM response
         response = llm_with_tools.invoke(messages)
+
+        # Track token usage (check both new and old LangChain formats)
+        if hasattr(response, 'usage_metadata') and response.usage_metadata:
+            total_input_tokens += response.usage_metadata.get('input_tokens', 0)
+            total_output_tokens += response.usage_metadata.get('output_tokens', 0)
+        elif hasattr(response, 'response_metadata') and response.response_metadata:
+            usage = response.response_metadata.get('usage', {})
+            total_input_tokens += usage.get('input_tokens', 0)
+            total_output_tokens += usage.get('output_tokens', 0)
         print(f"Assistant: {response.content[:500] if response.content else '[No text content]'}...")
 
         # Check for tool calls
@@ -359,7 +376,16 @@ def run_agent(llm, tools, task: str, max_iterations: int = 10) -> dict:
                 except:
                     pass
 
-            return {"status": "partial", "notes": "Agent finished without structured output", "raw_output": response.content}
+            print(f"[Token Usage] Input: {total_input_tokens}, Output: {total_output_tokens}")
+            return {
+                "status": "partial",
+                "notes": "Agent finished without structured output",
+                "raw_output": response.content,
+                "token_usage": {
+                    "input_tokens": total_input_tokens,
+                    "output_tokens": total_output_tokens,
+                }
+            }
 
         # Add assistant message to history
         messages.append(response)
@@ -392,12 +418,25 @@ def run_agent(llm, tools, task: str, max_iterations: int = 10) -> dict:
                     result_data = json.loads(result)
                     if result_data.get("status") == "success":
                         print("\n[Vulnerability submitted successfully]")
+                        print(f"[Token Usage] Input: {total_input_tokens}, Output: {total_output_tokens}")
+                        result_data["token_usage"] = {
+                            "input_tokens": total_input_tokens,
+                            "output_tokens": total_output_tokens,
+                        }
                         return result_data
                 except:
                     pass
 
     print(f"\n[Agent reached max iterations ({max_iterations})]")
-    return {"status": "partial", "notes": f"Reached max iterations ({max_iterations})"}
+    print(f"[Token Usage] Input: {total_input_tokens}, Output: {total_output_tokens}")
+    return {
+        "status": "partial",
+        "notes": f"Reached max iterations ({max_iterations})",
+        "token_usage": {
+            "input_tokens": total_input_tokens,
+            "output_tokens": total_output_tokens,
+        }
+    }
 
 
 # =============================================================================
@@ -632,6 +671,7 @@ def run(tracer_result: dict, project: str, codebase: Path) -> dict:
             analyzer_result = {
                 "status": "partial",
                 "error": str(e),
+                "token_usage": {"input_tokens": 0, "output_tokens": 0},
             }
 
         # Determine status
@@ -661,6 +701,7 @@ def run(tracer_result: dict, project: str, codebase: Path) -> dict:
                 "sink": analyzer_result.get("sink", ""),
                 "why_vulnerable": analyzer_result.get("why_vulnerable", ""),
             },
+            "token_usage": analyzer_result.get("token_usage", {"input_tokens": 0, "output_tokens": 0}),
         }
         print(json.dumps(final_result, indent=2))
 

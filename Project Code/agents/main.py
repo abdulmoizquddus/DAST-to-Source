@@ -126,6 +126,13 @@ def main():
         "csv_file": str(csv_file),
         "started_at": datetime.now().isoformat(),
         "stages": {},
+        "token_usage": {
+            "parser": {"input_tokens": 0, "output_tokens": 0},
+            "tracer": {"input_tokens": 0, "output_tokens": 0},
+            "analyzer": {"input_tokens": 0, "output_tokens": 0},
+            "validator": {"input_tokens": 0, "output_tokens": 0},
+            "total": {"input_tokens": 0, "output_tokens": 0},
+        },
     }
 
     # =========================================================================
@@ -144,6 +151,9 @@ def main():
                 force=args.force,
             )
             results["stages"]["parser"] = parser_result
+            # Extract token usage
+            if "token_usage" in parser_result:
+                results["token_usage"]["parser"] = parser_result["token_usage"]
             print_stage("PARSER", "COMPLETED")
         except Exception as e:
             print(f"\n[PARSER ERROR] {type(e).__name__}: {e}")
@@ -162,6 +172,9 @@ def main():
             codebase=codebase,
         )
         results["stages"]["tracer"] = tracer_result
+        # Extract token usage
+        if "token_usage" in tracer_result:
+            results["token_usage"]["tracer"] = tracer_result["token_usage"]
 
         if tracer_result.get("status") == "failed":
             print_stage("TRACER", "FAILED")
@@ -193,6 +206,9 @@ def main():
             codebase=codebase,
         )
         results["stages"]["analyzer"] = analyzer_result
+        # Extract token usage
+        if "token_usage" in analyzer_result:
+            results["token_usage"]["analyzer"] = analyzer_result["token_usage"]
 
         if analyzer_result.get("status") == "failed":
             print_stage("ANALYZER", "FAILED")
@@ -228,6 +244,9 @@ def main():
                 csv_file=csv_file,
             )
             results["stages"]["validator"] = validator_result
+            # Extract token usage
+            if "token_usage" in validator_result:
+                results["token_usage"]["validator"] = validator_result["token_usage"]
             print_stage("VALIDATOR", "COMPLETED")
 
         except Exception as e:
@@ -241,6 +260,17 @@ def main():
     # =========================================================================
     results["status"] = "completed"
     results["completed_at"] = datetime.now().isoformat()
+
+    # Calculate total token usage
+    total_input = 0
+    total_output = 0
+    for stage in ["parser", "tracer", "analyzer", "validator"]:
+        total_input += results["token_usage"][stage].get("input_tokens", 0)
+        total_output += results["token_usage"][stage].get("output_tokens", 0)
+    results["token_usage"]["total"] = {
+        "input_tokens": total_input,
+        "output_tokens": total_output,
+    }
 
     print("\n" + "#" * 80)
     print("# ORCHESTRATION COMPLETE")
@@ -264,6 +294,21 @@ def main():
         validation = results["stages"]["validator"].get("validation", {})
         print(f"\nValidation Result: {validation.get('result', 'N/A')}")
         print(f"Confidence: {validation.get('confidence', 'N/A')}")
+
+    # Print token usage summary
+    print("\n" + "=" * 80)
+    print("TOKEN USAGE SUMMARY")
+    print("=" * 80)
+    print(f"{'Stage':<15} {'Input Tokens':>15} {'Output Tokens':>15} {'Total':>15}")
+    print("-" * 60)
+    for stage in ["parser", "tracer", "analyzer", "validator"]:
+        usage = results["token_usage"][stage]
+        inp = usage.get("input_tokens", 0)
+        out = usage.get("output_tokens", 0)
+        print(f"{stage.capitalize():<15} {inp:>15,} {out:>15,} {inp + out:>15,}")
+    print("-" * 60)
+    print(f"{'TOTAL':<15} {total_input:>15,} {total_output:>15,} {total_input + total_output:>15,}")
+    print("=" * 80)
 
     save_results(results)
     return results

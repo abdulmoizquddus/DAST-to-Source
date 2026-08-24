@@ -35,9 +35,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent  # Go up one level from agents
 SKILLS_DIR = BASE_DIR / "skills"
 REG_LOGIN_TEMPLATE = BASE_DIR / "reg_login_template.txt"
 
-PROFILE_NAME = "cybersec-sandbox-admin"
-MODEL_ID = "eu.anthropic.claude-opus-4-5-20251101-v1:0"
-REGION = "eu-west-1"
+# Import centralized config
+from agents.config import (
+    AWS_PROFILE as PROFILE_NAME,
+    AWS_REGION as REGION,
+    BEDROCK_MODEL_ID as MODEL_ID,
+    BEDROCK_READ_TIMEOUT,
+    BEDROCK_CONNECT_TIMEOUT,
+)
 
 
 # === OUTPUT LOGGING ===
@@ -710,24 +715,50 @@ def run_agent(llm, tools, task: str, max_iterations: int = 15) -> dict:
         {"role": "user", "content": task}
     ]
 
+    total_input_tokens = 0
+    total_output_tokens = 0
+
     for iteration in range(max_iterations):
         print(f"\n--- Iteration {iteration + 1} ---")
 
         response = llm_with_tools.invoke(messages)
+
+        # Track token usage (check both new and old LangChain formats)
+        if hasattr(response, 'usage_metadata') and response.usage_metadata:
+            total_input_tokens += response.usage_metadata.get('input_tokens', 0)
+            total_output_tokens += response.usage_metadata.get('output_tokens', 0)
+        elif hasattr(response, 'response_metadata') and response.response_metadata:
+            usage = response.response_metadata.get('usage', {})
+            total_input_tokens += usage.get('input_tokens', 0)
+            total_output_tokens += usage.get('output_tokens', 0)
         print(f"Assistant: {response.content[:500] if response.content else '[No text content]'}...")
 
         if not response.tool_calls:
             print("\n[Agent finished - no more tool calls]")
+            print(f"[Token Usage] Input: {total_input_tokens}, Output: {total_output_tokens}")
 
             if response.content:
                 try:
                     json_match = re.search(r'\{[^{}]*"validation_result"[^{}]*\}', response.content, re.DOTALL)
                     if json_match:
-                        return json.loads(json_match.group())
+                        result = json.loads(json_match.group())
+                        result["token_usage"] = {
+                            "input_tokens": total_input_tokens,
+                            "output_tokens": total_output_tokens,
+                        }
+                        return result
                 except:
                     pass
 
-            return {"status": "partial", "notes": "Agent finished without structured output", "raw_output": response.content}
+            return {
+                "status": "partial",
+                "notes": "Agent finished without structured output",
+                "raw_output": response.content,
+                "token_usage": {
+                    "input_tokens": total_input_tokens,
+                    "output_tokens": total_output_tokens,
+                }
+            }
 
         messages.append(response)
 
@@ -756,12 +787,25 @@ def run_agent(llm, tools, task: str, max_iterations: int = 15) -> dict:
                     result_data = json.loads(result)
                     if result_data.get("status") == "complete":
                         print("\n[Validation result submitted successfully]")
+                        print(f"[Token Usage] Input: {total_input_tokens}, Output: {total_output_tokens}")
+                        result_data["token_usage"] = {
+                            "input_tokens": total_input_tokens,
+                            "output_tokens": total_output_tokens,
+                        }
                         return result_data
                 except:
                     pass
 
     print(f"\n[Agent reached max iterations ({max_iterations})]")
-    return {"status": "partial", "notes": f"Reached max iterations ({max_iterations})"}
+    print(f"[Token Usage] Input: {total_input_tokens}, Output: {total_output_tokens}")
+    return {
+        "status": "partial",
+        "notes": f"Reached max iterations ({max_iterations})",
+        "token_usage": {
+            "input_tokens": total_input_tokens,
+            "output_tokens": total_output_tokens,
+        }
+    }
 
 
 # =============================================================================
@@ -934,6 +978,7 @@ def run(analyzer_result: dict, csv_file: Path) -> dict:
                 "status": "error",
                 "validation_result": "INCONCLUSIVE",
                 "error": str(e),
+                "token_usage": {"input_tokens": 0, "output_tokens": 0},
             }
 
         print("\n" + "=" * 80)
@@ -953,7 +998,8 @@ def run(analyzer_result: dict, csv_file: Path) -> dict:
                 "successful_payload": validation_result.get("successful_payload", ""),
                 "request_sent": validation_result.get("request_sent", {}),
                 "response_received": validation_result.get("response_received", {}),
-            }
+            },
+            "token_usage": validation_result.get("token_usage", {"input_tokens": 0, "output_tokens": 0}),
         }
         print(json.dumps(final_result, indent=2))
 
