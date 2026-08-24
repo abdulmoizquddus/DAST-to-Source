@@ -306,3 +306,6 @@ Test Codebases/
 
 # Local utilities (thesis tools, personal scripts)
 local/
+
+# Thesis documents
+Thesis Report/
