@@ -7,11 +7,9 @@ import subprocess
 import sys
 from urllib.parse import parse_qsl, urlparse
 
-from smolagents import tool
 from . import config
 
 
-@tool
 def tokenize_endpoint(endpoint: str) -> list:
     """
     Break an endpoint path into searchable tokens.
@@ -52,7 +50,6 @@ def tokenize_endpoint(endpoint: str) -> list:
     return unique_tokens
 
 
-@tool
 def search_ast_with_tokens(tokens: list, project_name: str = "") -> dict:
     """
     Query the AST database iteratively with each token.
@@ -117,7 +114,6 @@ def search_ast_with_tokens(tokens: list, project_name: str = "") -> dict:
     }
 
 
-@tool
 def get_project_metadata(project_name: str) -> dict:
     """
     Query the database for project metadata including routing style and routing files.
@@ -175,7 +171,6 @@ def get_project_metadata(project_name: str) -> dict:
     return {"error": "Could not parse metadata output"}
 
 
-@tool
 def find_definition(name: str, project_name: str, node_type: str = "") -> dict:
     """
     Search the AST database for a function, class, or method definition.

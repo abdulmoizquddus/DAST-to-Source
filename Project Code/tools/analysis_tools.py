@@ -2,10 +2,8 @@
 Analysis tools for searching and examining file content.
 These are simple data-providing tools - the LLM should reason about the results.
 """
-from smolagents import tool
 
 
-@tool
 def search_in_file(file_content: str, search_terms: list) -> dict:
     """
     Search for terms in file content and return matching lines.
@@ -45,7 +43,6 @@ def search_in_file(file_content: str, search_terms: list) -> dict:
     }
 
 
-@tool
 def extract_imports(file_content: str) -> dict:
     """
     Extract all import/require statements from a source file.
@@ -87,7 +84,6 @@ def extract_imports(file_content: str) -> dict:
     }
 
 
-@tool
 def verify_code_citation(file_content: str, line_number: int, claimed_code: str) -> dict:
     """
     Verify that a code citation is accurate before reporting.
@@ -135,7 +131,6 @@ def verify_code_citation(file_content: str, line_number: int, claimed_code: str)
     }
 
 
-@tool
 def submit_vulnerability(
     file_content: str,
     handler_file: str,
@@ -191,7 +186,6 @@ def submit_vulnerability(
     }
 
 
-@tool
 def get_lines_around(file_content: str, line_number: int, context: int = 5) -> dict:
     """
     Get lines around a specific line number for context.

@@ -1,11 +1,9 @@
 """
 Skill system tools for loading skill files.
 """
-from smolagents import tool
 from . import config
 
 
-@tool
 def read_skill(skill_name: str) -> dict:
     """
     Load a skill file from the skills directory.

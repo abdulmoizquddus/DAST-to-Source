@@ -303,3 +303,6 @@ filebase/
 
 # Test Codebases
 Test Codebases/
+
+# Local utilities (thesis tools, personal scripts)
+local/

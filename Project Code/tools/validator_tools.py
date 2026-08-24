@@ -6,7 +6,6 @@ import json
 import uuid
 from urllib.parse import urlparse, parse_qsl
 import requests
-from smolagents import tool
 from . import config
 
 
@@ -99,7 +98,6 @@ VERIFICATION_PATTERNS = {
 }
 
 
-@tool
 def parse_raw_http_request(raw_request: str) -> dict:
     """
     Parse a raw HTTP request string into structured components.
@@ -172,7 +170,6 @@ def parse_raw_http_request(raw_request: str) -> dict:
     }
 
 
-@tool
 def get_validation_payloads(vulnerability_type: str) -> dict:
     """
     Get validation payloads for a specific vulnerability type.
@@ -213,7 +210,6 @@ def get_validation_payloads(vulnerability_type: str) -> dict:
     }
 
 
-@tool
 def send_validation_request(
     method: str,
     url: str,
@@ -264,7 +260,6 @@ def send_validation_request(
         return {"success": False, "error": f"Request failed: {str(e)}"}
 
 
-@tool
 def inject_payload_into_body(body: str, parameter: str, payload: str, content_type: str) -> str:
     """
     Inject a validation payload into a specific parameter of the request body.
@@ -302,7 +297,6 @@ def inject_payload_into_body(body: str, parameter: str, payload: str, content_ty
         return '&'.join(f"{k}={v}" for k, v in parts.items())
 
 
-@tool
 def verify_exploitation(
     vulnerability_type: str,
     response_body: str,
@@ -368,7 +362,6 @@ def verify_exploitation(
     }
 
 
-@tool
 def validate_stored_xss(
     parsed_request: dict,
     payload: str,

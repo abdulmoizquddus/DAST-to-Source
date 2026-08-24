@@ -3,11 +3,9 @@ File system tools for reading source files and listing directories.
 """
 from pathlib import Path
 
-from smolagents import tool
 from . import config
 
 
-@tool
 def read_code_file(file_path: str, max_lines: int = 500, offset: int = 0) -> dict:
     """
     Read a source file from the project codebase.
@@ -86,7 +84,6 @@ def read_code_file(file_path: str, max_lines: int = 500, offset: int = 0) -> dic
         return {"error": f"Failed to read file: {e}"}
 
 
-@tool
 def list_files_in_directory(directory: str = "") -> dict:
     """
     List files in a directory of the codebase.

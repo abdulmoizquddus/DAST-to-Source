@@ -33,7 +33,7 @@ from pydantic import BaseModel, Field
 # === CONFIGURATION ===
 BASE_DIR = Path(__file__).resolve().parent.parent  # Go up one level from agents/
 SKILLS_DIR = BASE_DIR / "skills"
-REG_LOGIN_TEMPLATE = BASE_DIR / "reg_login_template.txt"
+REG_LOGIN_TEMPLATE = BASE_DIR / "templates" / "reg_login_template.txt"
 
 # Import centralized config
 from agents.config import (

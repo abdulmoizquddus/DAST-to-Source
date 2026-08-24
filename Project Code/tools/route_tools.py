@@ -3,7 +3,6 @@ Route matching tools for finding route definitions and extracting handlers.
 Supports multiple frameworks: Express, Flask, Django, FastAPI, Spring, Laravel, Rails, ASP.NET
 """
 import re
-from smolagents import tool
 
 
 # =============================================================================
@@ -277,7 +276,6 @@ def _extract_handler_name(line: str, patterns: list) -> str:
     return None
 
 
-@tool
 def find_route_in_file(file_content: str, endpoint: str, method: str, routing_style: str = None) -> dict:
     """
     Find route definition for an endpoint in a routing file.
@@ -469,7 +467,6 @@ def find_route_in_file(file_content: str, endpoint: str, method: str, routing_st
     }
 
 
-@tool
 def extract_handler_file_from_imports(file_content: str, handler_name: str, routing_style: str = None) -> dict:
     """
     Find where a handler function is imported from in a file.
@@ -552,7 +549,6 @@ def extract_handler_file_from_imports(file_content: str, handler_name: str, rout
     }
 
 
-@tool
 def detect_routing_style(file_content: str) -> dict:
     """
     Auto-detect the routing framework/style from file content.

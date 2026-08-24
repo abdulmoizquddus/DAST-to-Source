@@ -2,11 +2,9 @@
 High-level workflow tools that combine multiple operations.
 These tools encapsulate common multi-step operations.
 """
-from smolagents import tool
 from . import config
 
 
-@tool
 def extract_dast_finding_details(finding_index: int = 0) -> dict:
     """
     Extract complete details from a DAST finding including parsed request info.
@@ -38,7 +36,6 @@ def extract_dast_finding_details(finding_index: int = 0) -> dict:
     }
 
 
-@tool
 def search_route_in_project(project_name: str, endpoint: str, method: str) -> dict:
     """
     Search for a route definition across all routing files in a project.
@@ -128,7 +125,6 @@ def search_route_in_project(project_name: str, endpoint: str, method: str) -> di
     }
 
 
-@tool
 def locate_handler_file(handler_name: str, project_name: str, routing_file_content: str = None, routing_style: str = None) -> dict:
     """
     Find the file where a handler function is defined.

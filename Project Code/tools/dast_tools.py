@@ -6,11 +6,9 @@ import re
 from pathlib import Path
 from urllib.parse import parse_qsl, urlparse
 
-from smolagents import tool
 from . import config
 
 
-@tool
 def read_findings_from_csv() -> list:
     """
     Read security findings from the configured CSV file.
@@ -60,7 +58,6 @@ def read_findings_from_csv() -> list:
     return findings
 
 
-@tool
 def extract_dast_request(finding: dict) -> dict:
     """
     Extract DAST HTTP request details and endpoint from a finding.
