@@ -84,7 +84,7 @@ Edit `.env` file with your settings:
 # AWS Bedrock Configuration
 AWS_PROFILE=your-aws-profile-name
 AWS_REGION=us-east-1
-BEDROCK_MODEL_ID=anthropic.claude-3-sonnet-20240229-v1:0
+BEDROCK_MODEL_ID=eu.anthropic.claude-opus-4-5-20251101-v1:0
 
 # PostgreSQL Database Configuration
 DB_HOST=localhost

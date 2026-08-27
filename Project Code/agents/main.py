@@ -9,7 +9,6 @@ Usage:
     python main.py -b ./codebase -p project -c findings.csv --skip-parser
     python main.py -b ./codebase -p project -c findings.csv --skip-validator
 """
-#branch test comment
 import argparse
 import json
 import sys
