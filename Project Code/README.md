@@ -278,24 +278,6 @@ Results are saved to `filebase/` directory:
 | Broken Access Control | Authorization bypass testing |
 | File Upload | Dangerous extension acceptance |
 
-## Limitations
-
-- Requires AWS Bedrock access with Claude models
-- Validator needs a running instance of the target application
-- Large codebases may require significant parsing time
-- Token usage can be substantial (~500k tokens per vulnerability)
-
-## Contributing
-
-Contributions are welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Submit a pull request
-
-## License
-
-[Add your license here]
-
 ## Acknowledgments
 
 - Built with [LangChain](https://langchain.com/) and [AWS Bedrock](https://aws.amazon.com/bedrock/)
