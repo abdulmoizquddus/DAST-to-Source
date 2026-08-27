@@ -265,7 +265,7 @@ Results are saved to `filebase/` directory:
 └── README.md                        # This file
 ```
 
-## Supported Vulnerability Types
+## Tested Vulnerability Types
 
 | Type | Validation Method |
 |------|-------------------|
